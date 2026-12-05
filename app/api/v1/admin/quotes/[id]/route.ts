@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { requirePermission } from "@/modules/rbac/infrastructure/http/requirePermission";
 import { quotesController } from "@/modules/quotes/infrastructure/di/container";
 
+export const maxDuration = 60;
+
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const guard = await requirePermission(req, "quotes:read");
   if (guard) return guard;
