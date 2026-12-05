@@ -177,7 +177,7 @@ function withPriceBranch<T>(branchId: string, fn: () => Promise<T>): Promise<T> 
 async function seedQuote(
   quoteRepo: InMemoryQuoteRepository,
   controller: QuotesController,
-  bodyOverrides: Partial<typeof baseCreateBody> = {}
+  bodyOverrides: Partial<Omit<typeof baseCreateBody, "customerId">> & { customerId?: string | null } = {}
 ) {
   quoteRepo.reset();
   const res = await withPriceBranch(bodyOverrides.branchId ?? BRANCH_ID, () =>

@@ -15,7 +15,7 @@ jest.mock("../../../../../../../app/(private)/purchases/_logic/services");
 import { useCreatePurchaseForm } from "../../../../../../../app/(private)/purchases/_logic/hooks/useCreatePurchaseForm";
 import type { ProductDto } from "../../../../../../../app/(private)/purchases/_logic/types/api";
 
-const PRODUCT: ProductDto = { id: "prod1", code: "PROD1", name: "Producto Uno", ivaRate: 0.16, iepsRate: null, isActive: true };
+const PRODUCT: ProductDto = { id: "prod1", code: "PROD1", name: "Producto Uno", unit: "kg", ivaRate: 0.16, iepsRate: null, isActive: true };
 
 const isCreditByPaymentMethod = (id: string) => id === "pm-credit";
 

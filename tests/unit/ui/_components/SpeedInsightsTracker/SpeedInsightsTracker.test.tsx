@@ -1,7 +1,7 @@
 import React from "react";
 import { render } from "@testing-library/react";
 
-const speedInsightsMock = jest.fn(() => null);
+const speedInsightsMock = jest.fn((_props: unknown) => null);
 
 jest.mock("@vercel/speed-insights/next", () => ({
   SpeedInsights: (props: unknown) => speedInsightsMock(props),

@@ -97,6 +97,7 @@ describe("InventoryPage", () => {
     mockUseBranchesOptions.mockReturnValue({
       options: [{ id: "branch-1", name: "Matriz" }],
       isLoading: false,
+      refresh: jest.fn(),
     });
     mockUseInventoryReport.mockReturnValue(emptyHookReturn());
   });

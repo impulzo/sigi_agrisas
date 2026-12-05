@@ -68,6 +68,7 @@ function setupBranchesOptions(options: { id: string; name: string }[] = []) {
   jest.spyOn(useBranchesOptionsModule, "useBranchesOptions").mockReturnValue({
     options,
     isLoading: false,
+    refresh: jest.fn(),
   });
 }
 

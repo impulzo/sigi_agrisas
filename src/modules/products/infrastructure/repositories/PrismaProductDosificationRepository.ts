@@ -35,6 +35,13 @@ export class PrismaProductDosificationRepository implements ProductDosificationR
     return rows.map(toProductDosification);
   }
 
+  async findAll(): Promise<ProductDosification[]> {
+    const rows = await this.prisma.productDosification.findMany({
+      orderBy: [{ numParts: "asc" }, { name: "asc" }],
+    });
+    return rows.map(toProductDosification);
+  }
+
   async findById(id: string): Promise<ProductDosification | null> {
     const row = await this.prisma.productDosification.findUnique({ where: { id } });
     return row ? toProductDosification(row) : null;

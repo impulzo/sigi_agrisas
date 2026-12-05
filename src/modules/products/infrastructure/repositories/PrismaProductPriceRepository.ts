@@ -43,6 +43,11 @@ export class PrismaProductPriceRepository implements ProductPriceRepository {
     return sortProductPricesForDisplay(rows.map(toProductPrice));
   }
 
+  async findByBranch(branchId: string): Promise<ProductPrice[]> {
+    const rows = await this.prisma.productPrice.findMany({ where: { branchId } });
+    return sortProductPricesForDisplay(rows.map(toProductPrice));
+  }
+
   async findById(id: string): Promise<ProductPrice | null> {
     const row = await this.prisma.productPrice.findUnique({ where: { id } });
     return row ? toProductPrice(row) : null;

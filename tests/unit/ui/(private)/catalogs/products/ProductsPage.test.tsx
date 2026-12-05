@@ -47,11 +47,11 @@ function setup(mode: "general" | "branch", overrides: { can?: (perm: string) => 
     items: [], total: 0, isLoading: false, error: null, refresh: jest.fn(),
   });
   jest.spyOn(useProductMutationsModule, "useProductMutations").mockReturnValue({
-    isSaving: false, error: null, clearError: jest.fn(),
+    isSaving: false, mutationError: null, clearError: jest.fn(),
     createOne: overrides.createOne ?? jest.fn(), updateOne: jest.fn(), softDeleteOne: jest.fn(), reactivateOne: jest.fn(),
   });
   jest.spyOn(useDepartmentsOptionsModule, "useDepartmentsOptions").mockReturnValue({ options: [], isLoading: false });
-  jest.spyOn(useProvidersOptionsModule, "useProvidersOptions").mockReturnValue({ options: [], isLoading: false });
+  jest.spyOn(useProvidersOptionsModule, "useProvidersOptions").mockReturnValue({ options: [], isLoading: false, refresh: jest.fn() });
   jest.spyOn(useInventoryScopeModeModule, "useInventoryScopeMode").mockReturnValue({ mode, isLoading: false, refresh: jest.fn() });
 }
 
@@ -135,11 +135,11 @@ describe("ProductsPage — banner de éxito post-creación", () => {
       items: [createdProduct], total: 1, isLoading: false, error: null, refresh: jest.fn(),
     });
     jest.spyOn(useProductMutationsModule, "useProductMutations").mockReturnValue({
-      isSaving: false, error: null, clearError: jest.fn(),
+      isSaving: false, mutationError: null, clearError: jest.fn(),
       createOne: jest.fn(), updateOne, softDeleteOne: jest.fn(), reactivateOne: jest.fn(),
     });
     jest.spyOn(useDepartmentsOptionsModule, "useDepartmentsOptions").mockReturnValue({ options: [], isLoading: false });
-    jest.spyOn(useProvidersOptionsModule, "useProvidersOptions").mockReturnValue({ options: [], isLoading: false });
+    jest.spyOn(useProvidersOptionsModule, "useProvidersOptions").mockReturnValue({ options: [], isLoading: false, refresh: jest.fn() });
     jest.spyOn(useInventoryScopeModeModule, "useInventoryScopeMode").mockReturnValue({ mode: "branch", isLoading: false, refresh: jest.fn() });
 
     render(<ProductsPage />);

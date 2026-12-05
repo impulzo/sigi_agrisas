@@ -58,11 +58,16 @@ function mockCatalogEndpoints() {
         pageSize: 100,
       });
     }
-    if (url.includes("/prices")) {
-      return jsonResponse({ items: [{ id: "pp1", productId: "p1", name: "Menudeo", price: 100, minQuantity: 1, discountPct: 0, isDefault: true }] });
-    }
-    if (url.includes("/dosifications")) {
-      return jsonResponse({ items: [] });
+    if (url.includes("/catalog-pricing")) {
+      return jsonResponse({
+        prices: [
+          { id: "pp1", productId: "p1", name: "Menudeo", price: 100, minQuantity: 1, discountPct: 0, isDefault: true },
+          { id: "pp-x", productId: "fuera-de-catalogo", name: "Menudeo", price: 1, minQuantity: 1, discountPct: 0, isDefault: true },
+        ],
+        dosifications: [
+          { id: "d-x", productId: "fuera-de-catalogo", name: "Mitad", numParts: 2, isActive: true, computedUnitPrice: 1, requiresDefaultPrice: false },
+        ],
+      });
     }
     if (url.includes("/payment-methods")) {
       return jsonResponse({ items: [{ id: "pm1", code: "EFECTIVO", name: "Efectivo", isActive: true, isCredit: false }] });
@@ -114,8 +119,6 @@ describe("catalogCache — pull inicial", () => {
     expect(await getFoliosFromCache("b1")).toHaveLength(1);
     expect(await searchCustomersFromCache("b1", undefined)).toHaveLength(1);
 
-    const priceCall = mockAuthFetch.mock.calls.find(([url]) => String(url).includes("/prices"));
-    expect(String(priceCall?.[0])).toContain("branchId=b1");
 
     const customersCall = mockAuthFetch.mock.calls.find(([url]) => String(url).includes("/customers"));
     expect(String(customersCall?.[0])).toContain("branchId=b1");
@@ -148,7 +151,7 @@ describe("catalogCache — pull inicial", () => {
   it("un refresh de la MISMA sucursal purga precios cuyo id ya no viene en la respuesta fresca", async () => {
     // Reproduce el caso real: un precio migra server-side de bucket global a otra
     // sucursal (separate-branch-pricing) y su id deja de aparecer en la respuesta
-    // de /prices?branchId=b1 — el registro viejo no debe sobrevivir en cache como
+    // de /branches/b1/catalog-pricing — el registro viejo no debe sobrevivir en cache como
     // fantasma (mismo ownerBranchId, id obsoleto).
     mockAuthFetch.mockImplementation(async (input: string) => {
       const url = typeof input === "string" ? input : String(input);
@@ -158,10 +161,9 @@ describe("catalogCache — pull inicial", () => {
           total: 1, page: 1, pageSize: 100,
         });
       }
-      if (url.includes("/prices")) {
-        return jsonResponse({ items: [{ id: "pp1", productId: "p1", name: "Menudeo", price: 100, minQuantity: 1, discountPct: 0, isDefault: true }] });
+      if (url.includes("/catalog-pricing")) {
+        return jsonResponse({ prices: [{ id: "pp1", productId: "p1", name: "Menudeo", price: 100, minQuantity: 1, discountPct: 0, isDefault: true }], dosifications: [] });
       }
-      if (url.includes("/dosifications")) return jsonResponse({ items: [] });
       if (url.includes("/payment-methods")) return jsonResponse({ items: [] });
       if (url.includes("/folios")) return jsonResponse({ items: [] });
       if (url.includes("/customers")) return jsonResponse({ items: [], total: 0, page: 1, pageSize: 100 });
@@ -178,10 +180,9 @@ describe("catalogCache — pull inicial", () => {
           total: 1, page: 1, pageSize: 100,
         });
       }
-      if (url.includes("/prices")) {
-        return jsonResponse({ items: [{ id: "pp2", productId: "p1", name: "Menudeo", price: 100, minQuantity: 1, discountPct: 0, isDefault: true }] });
+      if (url.includes("/catalog-pricing")) {
+        return jsonResponse({ prices: [{ id: "pp2", productId: "p1", name: "Menudeo", price: 100, minQuantity: 1, discountPct: 0, isDefault: true }], dosifications: [] });
       }
-      if (url.includes("/dosifications")) return jsonResponse({ items: [] });
       if (url.includes("/payment-methods")) return jsonResponse({ items: [] });
       if (url.includes("/folios")) return jsonResponse({ items: [] });
       if (url.includes("/customers")) return jsonResponse({ items: [], total: 0, page: 1, pageSize: 100 });
@@ -189,6 +190,56 @@ describe("catalogCache — pull inicial", () => {
     });
     await refreshCatalogCache("b1");
     expect((await getProductPricesFromCache("p1", "b1")).map((p) => p.id)).toEqual(["pp2"]);
+  });
+});
+
+describe("catalogCache — pricing en una sola petición", () => {
+  const urls = () => mockAuthFetch.mock.calls.map(([url]) => String(url));
+
+  it("pide el pricing de la sucursal una vez y nunca por producto", async () => {
+    mockCatalogEndpoints();
+    await refreshCatalogCache("b1");
+
+    expect(urls().filter((u) => u.includes("/catalog-pricing"))).toEqual(["/api/v1/admin/branches/b1/catalog-pricing"]);
+    expect(urls().filter((u) => /\/products\/[^?]+\/(prices|dosifications)/.test(u))).toEqual([]);
+  });
+
+  it("descarta precios y dosificaciones de productos fuera del catálogo", async () => {
+    mockCatalogEndpoints();
+    await refreshCatalogCache("b1");
+
+    expect(await getProductPricesFromCache("fuera-de-catalogo")).toEqual([]);
+    expect(await getProductDosificationsFromCache("fuera-de-catalogo")).toEqual([]);
+  });
+
+  it("dos disparos simultáneos comparten una sola sincronización", async () => {
+    mockCatalogEndpoints();
+    await Promise.all([refreshCatalogCache("b1"), refreshCatalogCache("b1")]);
+
+    expect(urls().filter((u) => u.includes("/catalog-pricing"))).toHaveLength(1);
+  });
+
+  it("tras terminar, un nuevo disparo vuelve a sincronizar", async () => {
+    mockCatalogEndpoints();
+    await refreshCatalogCache("b1");
+    await refreshCatalogCache("b1");
+
+    expect(urls().filter((u) => u.includes("/catalog-pricing"))).toHaveLength(2);
+  });
+
+  it("si falla el pricing, el cache previo y catalogSyncedAt no cambian", async () => {
+    mockCatalogEndpoints();
+    await refreshCatalogCache("b1");
+    const before = await getCatalogStalenessMs();
+    const ok = mockAuthFetch.getMockImplementation()!;
+    mockAuthFetch.mockImplementation(async (input: string, init?: RequestInit) =>
+      String(input).includes("/catalog-pricing") ? jsonResponse({}, false) : ok(input, init)
+    );
+
+    await expect(refreshCatalogCache("b1")).rejects.toThrow(NetworkError);
+
+    expect(await getProductPricesFromCache("p1")).toHaveLength(1);
+    expect(await getCatalogStalenessMs()).toBeGreaterThanOrEqual(before!);
   });
 });
 

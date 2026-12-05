@@ -22,6 +22,10 @@ export class InMemoryProductDosificationRepository implements ProductDosificatio
       .sort((a, b) => (a.numParts !== b.numParts ? a.numParts - b.numParts : a.name.localeCompare(b.name)));
   }
 
+  async findAll(): Promise<ProductDosification[]> {
+    return [...this.store].sort((a, b) => (a.numParts !== b.numParts ? a.numParts - b.numParts : a.name.localeCompare(b.name)));
+  }
+
   async findById(id: string): Promise<ProductDosification | null> {
     return this.store.find((d) => d.id === id) ?? null;
   }

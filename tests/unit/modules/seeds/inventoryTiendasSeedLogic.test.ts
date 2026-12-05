@@ -1,5 +1,5 @@
 import { seedInventoryTiendas, type PrismaLike } from "../../../../prisma/seeds/lib/inventoryTiendasSeedLogic";
-import type { AgrisasRefreshRow, TiendaInventoryRow, TlaxiacoRawRow } from "../../../../prisma/seeds/data/inventario-tiendas-v3";
+import type { AgrisasRefreshRow, TiendaInventoryRow, TlaxiacoRawRow } from "../../../../prisma/seeds/data/inventarioTiendasTypes";
 
 interface FakeBranch { id: string; code: string; name: string; isActive: boolean; isHeadquarters: boolean }
 interface FakeDepartment { id: string; code: string; name: string }

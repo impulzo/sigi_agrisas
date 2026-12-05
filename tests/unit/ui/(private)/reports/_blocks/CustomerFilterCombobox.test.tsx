@@ -12,8 +12,8 @@ import { CustomerFilterCombobox } from "../../../../../../app/(private)/reports/
 const mockUseCustomerSearch = useCustomerSearch as jest.MockedFunction<typeof useCustomerSearch>;
 
 const customers = [
-  { id: "c1", code: "CUST001", name: "Cliente Uno" },
-  { id: "c2", code: "CUST002", name: "Cliente Dos" },
+  { id: "c1", code: "CUST001", name: "Cliente Uno", rfc: "XAXX010101000" },
+  { id: "c2", code: "CUST002", name: "Cliente Dos", rfc: "XAXX010101000" },
 ];
 
 beforeEach(() => {

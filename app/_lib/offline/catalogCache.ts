@@ -4,23 +4,8 @@ import { isOnline } from "./connectivity";
 import type { ProductDto, ProductPriceDto, DosificationOptionDto, CustomerDto } from "../../(private)/pos/_logic/types/api";
 
 const PAGE_SIZE = 100;
-const PRICE_FETCH_CONCURRENCY = 8;
 /** Minimum age (ms) an automatic refresh trigger requires before running again; manual refresh ignores this. */
 export const AUTO_REFRESH_MIN_INTERVAL_MS = 5 * 60_000;
-
-/** Runs `fn` over `items` with at most `limit` calls in flight at once. */
-async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array(items.length);
-  let next = 0;
-  async function worker() {
-    while (next < items.length) {
-      const i = next++;
-      results[i] = await fn(items[i]);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
-}
 
 async function paginate<T>(
   fetchPage: (page: number) => Promise<{ items: T[]; total: number }>
@@ -52,18 +37,12 @@ async function pullProductsAndStock(branchId: string): Promise<ProductDto[]> {
   });
 }
 
-async function pullPricesFor(productId: string, branchId: string): Promise<ProductPriceDto[]> {
-  const res = await authFetch(`/api/v1/admin/products/${productId}/prices?branchId=${branchId}`);
+async function pullPricing(
+  branchId: string
+): Promise<{ prices: ProductPriceDto[]; dosifications: DosificationOptionDto[] }> {
+  const res = await authFetch(`/api/v1/admin/branches/${branchId}/catalog-pricing`);
   if (!res.ok) throw new NetworkError();
-  const json = (await res.json()) as { items: ProductPriceDto[] } | ProductPriceDto[];
-  return Array.isArray(json) ? json : json.items ?? [];
-}
-
-async function pullDosificationsFor(productId: string, branchId: string): Promise<DosificationOptionDto[]> {
-  const res = await authFetch(`/api/v1/admin/products/${productId}/dosifications?branchId=${branchId}`);
-  if (!res.ok) throw new NetworkError();
-  const json = (await res.json()) as { items: DosificationOptionDto[] } | DosificationOptionDto[];
-  return Array.isArray(json) ? json : json.items ?? [];
+  return (await res.json()) as { prices: ProductPriceDto[]; dosifications: DosificationOptionDto[] };
 }
 
 async function pullPaymentMethods(): Promise<CachedPaymentMethod[]> {
@@ -90,23 +69,35 @@ async function pullCustomers(branchId: string): Promise<CustomerDto[]> {
   });
 }
 
+const inFlight = new Map<string, Promise<void>>();
+
 /**
  * Full catalog/stock/customer pull for `ownerBranchId`. Meant to run while
  * online — throws `NetworkError` (propagated from `authFetch`) if connectivity
  * drops mid-pull, leaving the previous cache contents untouched for that store.
  */
-export async function refreshCatalogCache(ownerBranchId: string): Promise<void> {
+export function refreshCatalogCache(ownerBranchId: string): Promise<void> {
+  const running = inFlight.get(ownerBranchId);
+  if (running) return running;
+  const refresh = pullAndStoreCatalog(ownerBranchId).finally(() => inFlight.delete(ownerBranchId));
+  inFlight.set(ownerBranchId, refresh);
+  return refresh;
+}
+
+async function pullAndStoreCatalog(ownerBranchId: string): Promise<void> {
   if (!isOnline()) throw new NetworkError();
 
-  const [products, paymentMethods, folios, customers] = await Promise.all([
+  const [products, paymentMethods, folios, customers, pricing] = await Promise.all([
     pullProductsAndStock(ownerBranchId),
     pullPaymentMethods(),
     pullFolios(ownerBranchId),
     pullCustomers(ownerBranchId),
+    pullPricing(ownerBranchId),
   ]);
 
-  const pricesByProduct = await mapWithConcurrency(products, PRICE_FETCH_CONCURRENCY, (p) => pullPricesFor(p.id, ownerBranchId));
-  const dosificationsByProduct = await mapWithConcurrency(products, PRICE_FETCH_CONCURRENCY, (p) => pullDosificationsFor(p.id, ownerBranchId));
+  const catalogProductIds = new Set(products.map((p) => p.id));
+  const prices = pricing.prices.filter((p) => catalogProductIds.has(p.productId));
+  const dosifications = pricing.dosifications.filter((d) => catalogProductIds.has(d.productId));
 
   const db = await getOfflineDb();
 
@@ -132,15 +123,11 @@ export async function refreshCatalogCache(ownerBranchId: string): Promise<void> 
   for (const stale of await pricesTx.store.getAll()) {
     await pricesTx.store.delete(stale.id);
   }
-  for (const prices of pricesByProduct) {
-    for (const price of prices) await pricesTx.store.put({ ...price, ownerBranchId });
-  }
+  for (const price of prices) await pricesTx.store.put({ ...price, ownerBranchId });
   await pricesTx.done;
 
   const dosTx = db.transaction("catalogDosifications", "readwrite");
-  for (const doses of dosificationsByProduct) {
-    for (const d of doses) await dosTx.store.put({ ...d, ownerBranchId });
-  }
+  for (const d of dosifications) await dosTx.store.put({ ...d, ownerBranchId });
   await dosTx.done;
 
   const pmTx = db.transaction("catalogPaymentMethods", "readwrite");

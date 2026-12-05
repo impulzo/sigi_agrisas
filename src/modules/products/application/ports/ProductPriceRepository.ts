@@ -21,6 +21,8 @@ export interface UpdateProductPriceData {
 export interface ProductPriceRepository {
   /** Precios de un producto en una sucursal. No hay herencia: sólo las filas de esa sucursal. */
   findByProductAndBranch(productId: string, branchId: string): Promise<ProductPrice[]>;
+  /** Todos los precios de una sucursal, de cualquier producto. */
+  findByBranch(branchId: string): Promise<ProductPrice[]>;
   findById(id: string): Promise<ProductPrice | null>;
   /** Default del producto en esa sucursal. Sin fallback a ninguna otra. */
   findDefaultByProductId(productId: string, branchId: string): Promise<ProductPrice | null>;

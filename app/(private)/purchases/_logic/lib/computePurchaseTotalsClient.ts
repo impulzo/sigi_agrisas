@@ -1,3 +1,5 @@
+import { roundHalfToEven } from "@/shared/domain/services/roundHalfToEven";
+
 export interface PurchaseTotalsLine {
   quantity: number;
   unitCost: number;
@@ -22,21 +24,6 @@ export interface PurchaseTotalsResult {
   total: number;
 }
 
-// Banker's rounding (round-half-to-even) to n decimal places
-function bankersRound(value: number, decimals: number): number {
-  const factor = Math.pow(10, decimals);
-  const shifted = value * factor;
-  const floor = Math.floor(shifted);
-  const diff = shifted - floor;
-  let rounded: number;
-  if (Math.abs(diff - 0.5) < 1e-10) {
-    rounded = floor % 2 === 0 ? floor : floor + 1;
-  } else {
-    rounded = Math.round(shifted);
-  }
-  return rounded / factor;
-}
-
 export function computePurchaseTotalsClient(lines: PurchaseTotalsLine[]): PurchaseTotalsResult {
   const computed: PurchaseComputedLine[] = [];
   let subtotal = 0;
@@ -47,24 +34,24 @@ export function computePurchaseTotalsClient(lines: PurchaseTotalsLine[]): Purcha
   for (const line of lines) {
     // unitCost is the final tax-inclusive cost Agrisas pays; tax is
     // extracted from it (not added on top): lineSubtotal = lineGross / (1 + rates).
-    const lineGross = bankersRound(
+    const lineGross = roundHalfToEven(
       line.quantity * line.unitCost * (1 - line.discountPct / 100),
       4
     );
     const divisor = 1 + line.ivaRate + line.iepsRate;
-    const lineSubtotal = bankersRound(lineGross / divisor, 4);
-    const lineIva = bankersRound(lineSubtotal * line.ivaRate, 4);
-    const lineIeps = bankersRound(lineSubtotal * line.iepsRate, 4);
+    const lineSubtotal = roundHalfToEven(lineGross / divisor, 4);
+    const lineIva = roundHalfToEven(lineSubtotal * line.ivaRate, 4);
+    const lineIeps = roundHalfToEven(lineSubtotal * line.iepsRate, 4);
     const lineTotal = lineGross;
 
     computed.push({ lineSubtotal, lineIva, lineIeps, lineTotal });
-    subtotal = bankersRound(subtotal + lineSubtotal, 4);
-    ivaTotal = bankersRound(ivaTotal + lineIva, 4);
-    iepsTotal = bankersRound(iepsTotal + lineIeps, 4);
-    total = bankersRound(total + lineTotal, 4);
+    subtotal = roundHalfToEven(subtotal + lineSubtotal, 4);
+    ivaTotal = roundHalfToEven(ivaTotal + lineIva, 4);
+    iepsTotal = roundHalfToEven(iepsTotal + lineIeps, 4);
+    total = roundHalfToEven(total + lineTotal, 4);
   }
 
-  const taxTotal = bankersRound(ivaTotal + iepsTotal, 4);
+  const taxTotal = roundHalfToEven(ivaTotal + iepsTotal, 4);
 
   return { lines: computed, subtotal, ivaTotal, iepsTotal, taxTotal, total };
 }
