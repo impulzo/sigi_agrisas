@@ -34,9 +34,8 @@ export function SalesCutPage() {
   const [branchId, setBranchId] = useState("");
   const [cashierId, setCashierId] = useState("");
   const [paymentMethodId, setPaymentMethodId] = useState("");
-  const [toastError, setToastError] = useState<string | null>(null);
 
-  const { report, isLoading, error, isExporting, isExportingXlsx, exportPdf, exportXlsx } = useSalesCut({
+  const { report, isLoading, error, exportError, isExporting, isExportingXlsx, exportPdf, exportXlsx } = useSalesCut({
     mode,
     from: mode === "range" && from ? from : undefined,
     to: mode === "range" && to ? to : undefined,
@@ -46,21 +45,11 @@ export function SalesCutPage() {
   });
 
   async function handleExportPdf() {
-    setToastError(null);
-    try {
-      await exportPdf();
-    } catch (err) {
-      if (err instanceof Error) setToastError(err.message);
-    }
+    await exportPdf();
   }
 
   async function handleExportXlsx() {
-    setToastError(null);
-    try {
-      await exportXlsx();
-    } catch (err) {
-      if (err instanceof Error) setToastError(err.message);
-    }
+    await exportXlsx();
   }
 
   if (canRead === "loading") {
@@ -150,12 +139,12 @@ export function SalesCutPage() {
           </div>
         )}
 
-        {toastError && (
+        {exportError && (
           <div
             role="alert"
             className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-error-container text-on-error-container px-5 py-3 rounded-full text-body-sm shadow-lg z-50"
           >
-            {toastError}
+            {exportError.message}
           </div>
         )}
       </div>

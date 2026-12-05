@@ -37,7 +37,9 @@ import { useCurrentUser } from "../../../../../../app/_hooks/useCurrentUser";
 import { usePaymentsHistory } from "../../../../../../app/(private)/payments/_logic/hooks/usePaymentsHistory";
 import { PaymentsHistoryPage } from "../../../../../../app/(private)/payments/_blocks/PaymentsHistoryPage";
 
-const mockUseCurrentUser = useCurrentUser as jest.MockedFunction<typeof useCurrentUser>;
+import { ReportTooLargeError } from "../../../../../../app/_lib/reportTooLarge";
+
+const mockUseCurrentUser =useCurrentUser as jest.MockedFunction<typeof useCurrentUser>;
 const mockUsePaymentsHistory = usePaymentsHistory as jest.MockedFunction<typeof usePaymentsHistory>;
 
 function setupUser(canReport: boolean | "loading", isBypass = false) {
@@ -146,6 +148,24 @@ describe("PaymentsHistoryPage", () => {
     render(<PaymentsHistoryPage />);
     fireEvent.click(screen.getByRole("button", { name: /Descargar PDF/i }));
     expect(exportPdf).toHaveBeenCalled();
+  });
+
+  it("muestra el toast con el límite real cuando el hook reporta exportError (ReportTooLarge)", () => {
+    setupUser(true);
+    setupHistory({
+      exportError: new ReportTooLargeError({ error: "ReportTooLarge", limit: 2000, format: "pdf", suggestion: "xlsx" }),
+    });
+    render(<PaymentsHistoryPage />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "El conjunto de datos supera 2,000 registros para PDF. Descarga en Excel o aplica más filtros.",
+    );
+  });
+
+  it("no muestra toast cuando no hay error de exportación", () => {
+    setupUser(true);
+    setupHistory();
+    render(<PaymentsHistoryPage />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("muestra 'Sin resultados' y el pie de totales en 0 / $0.00 cuando no hay registros", () => {

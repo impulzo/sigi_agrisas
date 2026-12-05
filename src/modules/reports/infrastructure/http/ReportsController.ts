@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { renderToBuffer } from "@react-pdf/renderer";
 import { createElement } from "react";
 import { parseListQuery } from "@/shared/infrastructure/http/parseListQuery";
 import { GetInventoryStockReportUseCase } from "../../application/use-cases/GetInventoryStockReportUseCase";
@@ -19,37 +18,12 @@ import { GetTicketSettingsUseCase } from "@/modules/settings/application/use-cas
 import { toPdfIssuer } from "@/shared/infrastructure/pdf/pdfIssuer";
 import { StatementCustomerNotFoundError } from "../../domain/errors/StatementCustomerNotFoundError";
 import { AnticipoReceiptNotFoundError } from "../../domain/errors/AnticipoReceiptNotFoundError";
-import { InventoryStockReportPdf } from "../pdf/InventoryStockReportPdf";
-import { PaymentHistoryReportPdf } from "../pdf/PaymentHistoryReportPdf";
-import {
-  AccountStatementSummaryPdf,
-  AccountStatementLedgerPdf,
-} from "../pdf/AccountStatementPdf";
-import { AnticipoReceiptPdf } from "../pdf/AnticipoReceiptPdf";
-import { SalesCutReportPdf } from "../pdf/SalesCutReportPdf";
-import { CashCutReportPdf } from "../pdf/CashCutReportPdf";
-import { DepartmentPriceListReportPdf } from "../pdf/DepartmentPriceListReportPdf";
-import { PurchasesReportPdf } from "../pdf/PurchasesReportPdf";
-import { ProviderPaymentsReportPdf } from "../pdf/ProviderPaymentsReportPdf";
-import { SalesByProductReportPdf } from "../pdf/SalesByProductReportPdf";
-import { CollectionsReportPdf } from "../pdf/CollectionsReportPdf";
-import { buildInventoryStockWorkbook } from "../xlsx/buildInventoryStockWorkbook";
-import { buildPaymentHistoryWorkbook } from "../xlsx/buildPaymentHistoryWorkbook";
-import { buildCashCutWorkbook } from "../xlsx/buildCashCutWorkbook";
-import { buildDepartmentPriceListWorkbook } from "../xlsx/buildDepartmentPriceListWorkbook";
-import { buildSalesCutWorkbook } from "../xlsx/buildSalesCutWorkbook";
-import { buildAccountStatementsSummaryWorkbook } from "../xlsx/buildAccountStatementsSummaryWorkbook";
-import { buildAccountStatementLedgerWorkbook } from "../xlsx/buildAccountStatementLedgerWorkbook";
-import { buildPurchasesReportWorkbook } from "../xlsx/buildPurchasesReportWorkbook";
-import { buildProviderPaymentsReportWorkbook } from "../xlsx/buildProviderPaymentsReportWorkbook";
-import { buildSalesByProductReportWorkbook } from "../xlsx/buildSalesByProductReportWorkbook";
-import { buildCollectionsReportWorkbook } from "../xlsx/buildCollectionsReportWorkbook";
 import { requirePermission } from "@/modules/rbac/infrastructure/http/requirePermission";
 import { resolveScopedBranchId } from "@/modules/rbac/infrastructure/http/enforceBranchScope";
 import { AuthorizationService } from "@/modules/rbac/application/ports/AuthorizationService";
 import { pdfResponse, xlsxResponse, reportErrorResponse } from "./reportResponses";
+import { exportRowLimit, reportTooLargeResponse } from "@/shared/infrastructure/http/exportLimits";
 
-const LEDGER_PDF_MAX_ROWS = 10000;
 
 const cashCutFormatEnum = z.enum(["json", "pdf", "xlsx"], {
   errorMap: () => ({ message: "Invalid format. Allowed: json, pdf, xlsx" }),
@@ -211,8 +185,6 @@ const customerCollectionsQuerySchema = z.object({
   format: cashCutFormatEnum,
 });
 
-const EXPORT_ROW_LIMIT = 10_000;
-
 export class ReportsController {
   constructor(
     private readonly stockUseCase: GetInventoryStockReportUseCase,
@@ -261,12 +233,15 @@ export class ReportsController {
       if (format === "pdf") {
         const settings = await this.getTicketSettingsUseCase.execute();
         const issuer = toPdfIssuer(settings);
+        const { renderToBuffer } = await import("@react-pdf/renderer");
+        const { InventoryStockReportPdf } = await import("../pdf/InventoryStockReportPdf");
         const buffer = await renderToBuffer(createElement(InventoryStockReportPdf, { data: dto, issuer }) as never);
         const date = dto.generatedAt.split("T")[0];
         return pdfResponse(buffer, `stock-${date}.pdf`);
       }
 
       if (format === "xlsx") {
+        const { buildInventoryStockWorkbook } = await import("../xlsx/buildInventoryStockWorkbook");
         const buffer = buildInventoryStockWorkbook(dto);
         const date = dto.generatedAt.split("T")[0];
         return xlsxResponse(buffer, `stock-${date}.xlsx`);
@@ -309,6 +284,8 @@ export class ReportsController {
       if (format === "pdf") {
         const settings = await this.getTicketSettingsUseCase.execute();
         const issuer = toPdfIssuer(settings);
+        const { renderToBuffer } = await import("@react-pdf/renderer");
+        const { PaymentHistoryReportPdf } = await import("../pdf/PaymentHistoryReportPdf");
         const buffer = await renderToBuffer(
           createElement(PaymentHistoryReportPdf, { data: dto, issuer }) as never
         );
@@ -317,6 +294,7 @@ export class ReportsController {
       }
 
       if (format === "xlsx") {
+        const { buildPaymentHistoryWorkbook } = await import("../xlsx/buildPaymentHistoryWorkbook");
         const buffer = buildPaymentHistoryWorkbook(dto);
         const date = dto.generatedAt.split("T")[0];
         return xlsxResponse(buffer, `payments-${date}.xlsx`);
@@ -367,6 +345,8 @@ export class ReportsController {
       if (format === "pdf") {
         const settings = await this.getTicketSettingsUseCase.execute();
         const issuer = toPdfIssuer(settings);
+        const { renderToBuffer } = await import("@react-pdf/renderer");
+        const { AccountStatementSummaryPdf } = await import("../pdf/AccountStatementPdf");
         const buffer = await renderToBuffer(
           createElement(AccountStatementSummaryPdf, { data: dto, issuer }) as never
         );
@@ -375,6 +355,7 @@ export class ReportsController {
       }
 
       if (format === "xlsx") {
+        const { buildAccountStatementsSummaryWorkbook } = await import("../xlsx/buildAccountStatementsSummaryWorkbook");
         const buffer = buildAccountStatementsSummaryWorkbook(dto);
         const date = dto.generatedAt.split("T")[0];
         return xlsxResponse(buffer, `account-statements-${date}.xlsx`);
@@ -421,21 +402,21 @@ export class ReportsController {
       });
 
       if (format === "pdf" || format === "xlsx") {
-        if (dto.movements.length > LEDGER_PDF_MAX_ROWS) {
-          return NextResponse.json(
-            { error: "ReportTooLarge", limit: LEDGER_PDF_MAX_ROWS },
-            { status: 409 }
-          );
+        if (dto.movements.length > exportRowLimit(format)) {
+          return reportTooLargeResponse(format, dto.movements.length);
         }
         const date = dto.generatedAt.split("T")[0];
 
         if (format === "xlsx") {
+          const { buildAccountStatementLedgerWorkbook } = await import("../xlsx/buildAccountStatementLedgerWorkbook");
           const buffer = buildAccountStatementLedgerWorkbook(dto);
           return xlsxResponse(buffer, `account-statement-${dto.customer.code}-${date}.xlsx`);
         }
 
         const settings = await this.getTicketSettingsUseCase.execute();
         const issuer = toPdfIssuer(settings);
+        const { renderToBuffer } = await import("@react-pdf/renderer");
+        const { AccountStatementLedgerPdf } = await import("../pdf/AccountStatementPdf");
         const buffer = await renderToBuffer(
           createElement(AccountStatementLedgerPdf, { data: dto, issuer }) as never
         );
@@ -490,6 +471,8 @@ export class ReportsController {
 
       const settings = await this.getTicketSettingsUseCase.execute();
       const issuer = toPdfIssuer(settings);
+      const { renderToBuffer } = await import("@react-pdf/renderer");
+      const { AnticipoReceiptPdf } = await import("../pdf/AnticipoReceiptPdf");
       const buffer = await renderToBuffer(
         createElement(AnticipoReceiptPdf, { data: dto, issuer }) as never
       );
@@ -550,11 +533,14 @@ export class ReportsController {
       if (format === "pdf") {
         const settings = await this.getTicketSettingsUseCase.execute();
         const issuer = toPdfIssuer(settings);
+        const { renderToBuffer } = await import("@react-pdf/renderer");
+        const { SalesCutReportPdf } = await import("../pdf/SalesCutReportPdf");
         const buffer = await renderToBuffer(createElement(SalesCutReportPdf, { data: dto, issuer }) as never);
         return pdfResponse(buffer, `sales-cut-${dto.filters.from}_${dto.filters.to}.pdf`);
       }
 
       if (format === "xlsx") {
+        const { buildSalesCutWorkbook } = await import("../xlsx/buildSalesCutWorkbook");
         const buffer = buildSalesCutWorkbook(dto);
         return xlsxResponse(buffer, `sales-cut-${dto.filters.from}_${dto.filters.to}.xlsx`);
       }
@@ -599,11 +585,14 @@ export class ReportsController {
       if (format === "pdf") {
         const settings = await this.getTicketSettingsUseCase.execute();
         const issuer = toPdfIssuer(settings);
+        const { renderToBuffer } = await import("@react-pdf/renderer");
+        const { CashCutReportPdf } = await import("../pdf/CashCutReportPdf");
         const buffer = await renderToBuffer(createElement(CashCutReportPdf, { data: dto, issuer }) as never);
         return pdfResponse(buffer, `cash-cut-${dto.filters.from}_${dto.filters.to}.pdf`);
       }
 
       if (format === "xlsx") {
+        const { buildCashCutWorkbook } = await import("../xlsx/buildCashCutWorkbook");
         const buffer = buildCashCutWorkbook(dto);
         return xlsxResponse(buffer, `cash-cut-${dto.filters.from}_${dto.filters.to}.xlsx`);
       }
@@ -644,6 +633,8 @@ export class ReportsController {
       if (format === "pdf") {
         const settings = await this.getTicketSettingsUseCase.execute();
         const issuer = toPdfIssuer(settings);
+        const { renderToBuffer } = await import("@react-pdf/renderer");
+        const { DepartmentPriceListReportPdf } = await import("../pdf/DepartmentPriceListReportPdf");
         const buffer = await renderToBuffer(
           createElement(DepartmentPriceListReportPdf, { data: dto, issuer }) as never
         );
@@ -651,6 +642,7 @@ export class ReportsController {
       }
 
       if (format === "xlsx") {
+        const { buildDepartmentPriceListWorkbook } = await import("../xlsx/buildDepartmentPriceListWorkbook");
         const buffer = buildDepartmentPriceListWorkbook(dto);
         return xlsxResponse(buffer, `inventory-by-department-${date}.xlsx`);
       }
@@ -684,10 +676,10 @@ export class ReportsController {
 
     const userId = req.headers.get("x-user-id")!;
     const email = req.headers.get("x-user-email") ?? "";
-    const forExport = format === "pdf" || format === "xlsx";
+    const exportFormat = format === "pdf" || format === "xlsx" ? format : undefined;
 
     try {
-      const { dto, tooLarge } = await this.purchasesUseCase.execute({
+      const { dto, tooLarge, total } = await this.purchasesUseCase.execute({
         branchId: scopeResult.branchId ?? null,
         providerId: providerId ?? null,
         status: status ?? null,
@@ -695,12 +687,12 @@ export class ReportsController {
         to: to ?? null,
         page,
         pageSize,
-        forExport,
+        exportRowLimit: exportFormat ? exportRowLimit(exportFormat) : undefined,
         generatedBy: { userId, email },
       });
 
-      if (forExport && tooLarge) {
-        return NextResponse.json({ error: "ReportTooLarge", limit: EXPORT_ROW_LIMIT }, { status: 409 });
+      if (exportFormat && tooLarge) {
+        return reportTooLargeResponse(exportFormat, total);
       }
 
       const date = dto.generatedAt.split("T")[0];
@@ -708,11 +700,14 @@ export class ReportsController {
       if (format === "pdf") {
         const settings = await this.getTicketSettingsUseCase.execute();
         const issuer = toPdfIssuer(settings);
+        const { renderToBuffer } = await import("@react-pdf/renderer");
+        const { PurchasesReportPdf } = await import("../pdf/PurchasesReportPdf");
         const buffer = await renderToBuffer(createElement(PurchasesReportPdf, { data: dto, issuer }) as never);
         return pdfResponse(buffer, `purchases-${date}.pdf`);
       }
 
       if (format === "xlsx") {
+        const { buildPurchasesReportWorkbook } = await import("../xlsx/buildPurchasesReportWorkbook");
         const buffer = buildPurchasesReportWorkbook(dto);
         return xlsxResponse(buffer, `purchases-${date}.xlsx`);
       }
@@ -746,10 +741,10 @@ export class ReportsController {
 
     const userId = req.headers.get("x-user-id")!;
     const email = req.headers.get("x-user-email") ?? "";
-    const forExport = format === "pdf" || format === "xlsx";
+    const exportFormat = format === "pdf" || format === "xlsx" ? format : undefined;
 
     try {
-      const { dto, tooLarge } = await this.providerPaymentsUseCase.execute({
+      const { dto, tooLarge, total } = await this.providerPaymentsUseCase.execute({
         branchId: scopeResult.branchId ?? null,
         providerId: providerId ?? null,
         status: status ?? null,
@@ -757,12 +752,12 @@ export class ReportsController {
         to: to ?? null,
         page,
         pageSize,
-        forExport,
+        exportRowLimit: exportFormat ? exportRowLimit(exportFormat) : undefined,
         generatedBy: { userId, email },
       });
 
-      if (forExport && tooLarge) {
-        return NextResponse.json({ error: "ReportTooLarge", limit: EXPORT_ROW_LIMIT }, { status: 409 });
+      if (exportFormat && tooLarge) {
+        return reportTooLargeResponse(exportFormat, total);
       }
 
       const date = dto.generatedAt.split("T")[0];
@@ -770,11 +765,14 @@ export class ReportsController {
       if (format === "pdf") {
         const settings = await this.getTicketSettingsUseCase.execute();
         const issuer = toPdfIssuer(settings);
+        const { renderToBuffer } = await import("@react-pdf/renderer");
+        const { ProviderPaymentsReportPdf } = await import("../pdf/ProviderPaymentsReportPdf");
         const buffer = await renderToBuffer(createElement(ProviderPaymentsReportPdf, { data: dto, issuer }) as never);
         return pdfResponse(buffer, `provider-payments-${date}.pdf`);
       }
 
       if (format === "xlsx") {
+        const { buildProviderPaymentsReportWorkbook } = await import("../xlsx/buildProviderPaymentsReportWorkbook");
         const buffer = buildProviderPaymentsReportWorkbook(dto);
         return xlsxResponse(buffer, `provider-payments-${date}.xlsx`);
       }
@@ -815,10 +813,10 @@ export class ReportsController {
 
     const userId = req.headers.get("x-user-id")!;
     const email = req.headers.get("x-user-email") ?? "";
-    const forExport = format === "pdf" || format === "xlsx";
+    const exportFormat = format === "pdf" || format === "xlsx" ? format : undefined;
 
     try {
-      const { dto, tooLarge } = await this.salesByProductUseCase.execute({
+      const { dto, tooLarge, total } = await this.salesByProductUseCase.execute({
         branchId: scopeResult.branchId ?? null,
         departmentId: departmentId ?? null,
         customerId: customerId ?? null,
@@ -826,22 +824,25 @@ export class ReportsController {
         to,
         page,
         pageSize,
-        forExport,
+        exportRowLimit: exportFormat ? exportRowLimit(exportFormat) : undefined,
         generatedBy: { userId, email },
       });
 
-      if (forExport && tooLarge) {
-        return NextResponse.json({ error: "ReportTooLarge", limit: EXPORT_ROW_LIMIT }, { status: 409 });
+      if (exportFormat && tooLarge) {
+        return reportTooLargeResponse(exportFormat, total);
       }
 
       if (format === "pdf") {
         const settings = await this.getTicketSettingsUseCase.execute();
         const issuer = toPdfIssuer(settings);
+        const { renderToBuffer } = await import("@react-pdf/renderer");
+        const { SalesByProductReportPdf } = await import("../pdf/SalesByProductReportPdf");
         const buffer = await renderToBuffer(createElement(SalesByProductReportPdf, { data: dto, issuer }) as never);
         return pdfResponse(buffer, `sales-by-product-${dto.filters.from}_${dto.filters.to}.pdf`);
       }
 
       if (format === "xlsx") {
+        const { buildSalesByProductReportWorkbook } = await import("../xlsx/buildSalesByProductReportWorkbook");
         const buffer = buildSalesByProductReportWorkbook(dto);
         return xlsxResponse(buffer, `sales-by-product-${dto.filters.from}_${dto.filters.to}.xlsx`);
       }
@@ -885,11 +886,14 @@ export class ReportsController {
       if (format === "pdf") {
         const settings = await this.getTicketSettingsUseCase.execute();
         const issuer = toPdfIssuer(settings);
+        const { renderToBuffer } = await import("@react-pdf/renderer");
+        const { CollectionsReportPdf } = await import("../pdf/CollectionsReportPdf");
         const buffer = await renderToBuffer(createElement(CollectionsReportPdf, { data: dto, issuer }) as never);
         return pdfResponse(buffer, `customer-collections-${dto.filters.from}_${dto.filters.to}.pdf`);
       }
 
       if (format === "xlsx") {
+        const { buildCollectionsReportWorkbook } = await import("../xlsx/buildCollectionsReportWorkbook");
         const buffer = buildCollectionsReportWorkbook(dto);
         return xlsxResponse(buffer, `customer-collections-${dto.filters.from}_${dto.filters.to}.xlsx`);
       }

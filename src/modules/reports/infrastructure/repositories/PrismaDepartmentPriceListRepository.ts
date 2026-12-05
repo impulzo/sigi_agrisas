@@ -23,11 +23,20 @@ export class PrismaDepartmentPriceListRepository implements DepartmentPriceListR
       where: {
         ...(filters.departmentId ? { departmentId: filters.departmentId } : {}),
       },
-      include: {
-        department: true,
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        unit: true,
+        departmentId: true,
+        ivaRate: true,
+        iepsRate: true,
+        acquisitionPrice: true,
+        department: { select: { code: true, name: true } },
         prices: {
           where: scopeBranchId ? { branchId: scopeBranchId } : { id: { in: [] } },
           orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+          select: { id: true, name: true, price: true, minQuantity: true, discountPct: true, isDefault: true },
         },
       },
       orderBy: [

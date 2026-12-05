@@ -9,6 +9,9 @@ jest.mock("@react-pdf/renderer", () => ({
 }));
 
 // KardexReportPdf uses JSX which the node test env can't parse; mock the whole module
+jest.mock("@/modules/inventory/infrastructure/xlsx/buildKardexWorkbook", () => ({
+  buildKardexWorkbook: () => Buffer.from("xlsx"),
+}));
 jest.mock("@/modules/inventory/infrastructure/pdf/KardexReportPdf", () => ({
   KardexReportPdf: () => null,
 }));
@@ -237,5 +240,44 @@ describe("InventoryMovementsController — rebuild", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.movementsRebuilt).toBe(0);
+  });
+});
+
+describe("InventoryMovementsController — tope de export por formato", () => {
+  const kardexWithMovements = async (format: "json" | "pdf" | "xlsx", count: number) => {
+    const { movementRepo, productRepo, productId } = await setup();
+    const controller = buildController(movementRepo, productRepo, makeAuthz({ "inventory:kardex_read": true }));
+    jest.spyOn(GetKardexReportUseCase.prototype, "execute").mockResolvedValue({
+      product: { code: "KDX1" },
+      movements: new Array(count).fill({}),
+    } as never);
+    const res = await controller.getKardex(
+      req(`/api/v1/admin/inventory/kardex?productId=${productId}&branchId=${BRANCH_ID}&from=2026-01-01&to=2026-01-31&format=${format}`)
+    );
+    jest.restoreAllMocks();
+    return res;
+  };
+
+  it("409 en PDF sobre el tope PDF, con suggestion xlsx y tooLarge", async () => {
+    const res = await kardexWithMovements("pdf", 2001);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 2000, format: "pdf", suggestion: "xlsx", tooLarge: true });
+  });
+
+  it("xlsx sobre el tope PDF sigue permitido", async () => {
+    const res = await kardexWithMovements("xlsx", 2001);
+    expect(res.status).toBe(200);
+  });
+
+  it("409 en xlsx sobre 10000, sin suggestion", async () => {
+    const res = await kardexWithMovements("xlsx", 10001);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 10000, format: "xlsx", tooLarge: true });
+  });
+
+  it("json sobre 10000 conserva 409 con limit 10000", async () => {
+    const res = await kardexWithMovements("json", 10001);
+    expect(res.status).toBe(409);
+    expect((await res.json()).limit).toBe(10000);
   });
 });

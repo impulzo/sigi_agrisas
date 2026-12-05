@@ -1,4 +1,5 @@
 import { authFetch, NetworkError } from "../../../../_lib/authFetch";
+import { ReportTooLargeError, type ReportTooLargeBody } from "../../../../_lib/reportTooLarge";
 import type { PaymentHistoryReportDto } from "../types/api";
 import type { PaymentHistoryFilters } from "../types/domain";
 
@@ -26,12 +27,8 @@ export async function getPaymentsHistory(
   }
 
   if (res.status === 409) {
-    const data = await res.json() as { error: string };
-    if (data.error === "ReportTooLarge") {
-      const e = new Error("El conjunto de datos supera 10,000 registros. Aplica más filtros.");
-      e.name = "ReportTooLargeError";
-      throw e;
-    }
+    const data = await res.json() as ReportTooLargeBody;
+    if (data.error === "ReportTooLarge") throw new ReportTooLargeError(data);
   }
 
   if (!res.ok) throw new NetworkError();
@@ -62,12 +59,8 @@ export async function downloadPaymentsHistoryPdf(
   }
 
   if (res.status === 409) {
-    const data = await res.json() as { error: string };
-    if (data.error === "ReportTooLarge") {
-      const e = new Error("El conjunto de datos supera 10,000 registros. Aplica más filtros.");
-      e.name = "ReportTooLargeError";
-      throw e;
-    }
+    const data = await res.json() as ReportTooLargeBody;
+    if (data.error === "ReportTooLarge") throw new ReportTooLargeError(data);
   }
 
   if (!res.ok) throw new NetworkError();
@@ -98,12 +91,8 @@ export async function downloadPaymentsHistoryXlsx(
   }
 
   if (res.status === 409) {
-    const data = await res.json() as { error: string };
-    if (data.error === "ReportTooLarge") {
-      const e = new Error("El conjunto de datos supera 10,000 registros. Aplica más filtros.");
-      e.name = "ReportTooLargeError";
-      throw e;
-    }
+    const data = await res.json() as ReportTooLargeBody;
+    if (data.error === "ReportTooLarge") throw new ReportTooLargeError(data);
   }
 
   if (!res.ok) throw new NetworkError();

@@ -1,14 +1,10 @@
 import { authFetch, NetworkError } from "../../../../../_lib/authFetch";
+import { ReportTooLargeError } from "../../../../../_lib/reportTooLarge";
+import type { ReportTooLargeBody } from "../../../../../_lib/reportTooLarge";
 import type { SalesByProductReportDto } from "../types/api";
 import type { SalesByProductFilters } from "../types/domain";
 
 const BASE = "/api/v1/admin/reports/sales-by-product";
-
-function reportTooLarge(): Error {
-  const e = new Error("El conjunto de datos supera 10,000 registros. Aplica más filtros.");
-  e.name = "ReportTooLargeError";
-  return e;
-}
 
 function buildParams(f: SalesByProductFilters): URLSearchParams {
   const p = new URLSearchParams();
@@ -52,8 +48,8 @@ async function downloadFormat(
     throw new NetworkError();
   }
   if (res.status === 409) {
-    const data = (await res.json()) as { error: string };
-    if (data.error === "ReportTooLarge") throw reportTooLarge();
+    const data = (await res.json()) as ReportTooLargeBody;
+    if (data.error === "ReportTooLarge") throw new ReportTooLargeError(data);
   }
   if (!res.ok) throw new NetworkError();
   return res.blob();

@@ -270,7 +270,7 @@ Filtros disponibles (todos opcionales): `userId` (selector de texto libre o futu
 Toggle "Vista plana" / "Vista agrupada" (ver Requirement: Vista agrupada por ticket en listado e historial de abonos) sobre los `items` de la página JSON cargada.
 
 El toolbar incluye:
-- Botón "Descargar PDF" (molecule compartido `DownloadPdfButton`, `app/_components/molecules/PdfDownloadButton.tsx`, icono `picture_as_pdf`) que: (1) llama `GET /api/v1/admin/payments/history?format=pdf&{filtros actuales}` con `authFetch`; (2) convierte la respuesta a `Blob` y crea un `<a download="payments-history-YYYY-MM-DD.pdf">` dinámico; (3) muestra spinner durante la descarga; (4) error 409 (`ReportTooLarge`) → toast "El conjunto de datos supera 10,000 registros. Aplica más filtros." El PDF generado agrupa las filas por ticket.
+- Botón "Descargar PDF" (molecule compartido `DownloadPdfButton`, `app/_components/molecules/PdfDownloadButton.tsx`, icono `picture_as_pdf`) que: (1) llama `GET /api/v1/admin/payments/history?format=pdf&{filtros actuales}` con `authFetch`; (2) convierte la respuesta a `Blob` y crea un `<a download="payments-history-YYYY-MM-DD.pdf">` dinámico; (3) muestra spinner durante la descarga; (4) error 409 (`ReportTooLarge`) → toast construido con el `limit` de la respuesta (formateado `es-MX`): "El conjunto de datos supera {limit} registros para PDF." seguido de "Descarga en Excel o aplica más filtros." cuando `suggestion === "xlsx"`, o de "Aplica más filtros." en otro caso El PDF generado agrupa las filas por ticket.
 - Botón "Exportar Excel" con el mismo comportamiento que "Descargar PDF" pero llamando `?format=xlsx` y descargando `payments-history-YYYY-MM-DD.xlsx`. El Excel generado agrupa las filas por ticket con la misma estructura que el PDF.
 
 La tabla de resultados en vista plana (`PaymentsHistoryTable`) tiene las mismas columnas que `PaymentsTable` (incluyendo Monto total de la venta, Saldo pendiente, y `PaymentStatusBadge` de 3 estados) más el pie "Totales": `totals.rowCount`, `totals.completedCount`, `totals.cancelledCount`, `totals.totalAmountCompleted`, `totals.totalAmountCancelled` — leídos desde el objeto `totals` anidado de la respuesta (no como campos planos de nivel superior), mostrando siempre valores numéricos correctos, nunca `NaN` ni `undefined`.
@@ -289,8 +289,16 @@ Sin paginación en PDF/Excel; con paginación (`pageSize` default 50, max 200) e
 
 #### Scenario: ReportTooLarge muestra error
 
-- **WHEN** el backend devuelve 409 `{"error":"ReportTooLarge","limit":10000}` (para `format=pdf` o `format=xlsx`)
-- **THEN** se muestra un toast con el mensaje de filtrado y no se descarga ningún archivo
+- **WHEN** el backend devuelve 409 `{"error":"ReportTooLarge","limit":<n>,"format":"pdf|xlsx"}` (para `format=pdf` o `format=xlsx`)
+- **THEN** se muestra un toast con el `limit` real recibido y el mensaje de filtrado, y no se descarga ningún archivo
+
+#### Scenario: ReportTooLarge en PDF sugiere Excel
+- **WHEN** el backend devuelve 409 con `"format":"pdf"` y `"suggestion":"xlsx"`
+- **THEN** el toast incluye "Descarga en Excel o aplica más filtros" y no se descarga ningún archivo
+
+#### Scenario: ReportTooLarge en XLSX conserva el mensaje de filtros
+- **WHEN** el backend devuelve 409 con `"format":"xlsx"` (sin `suggestion`)
+- **THEN** el toast indica el `limit` y pide aplicar más filtros, sin sugerir Excel
 
 #### Scenario: Botón historial desde lista
 
@@ -311,8 +319,6 @@ Sin paginación en PDF/Excel; con paginación (`pageSize` default 50, max 200) e
 
 - **WHEN** se renderiza el botón "Descargar PDF" en `/payments/history`
 - **THEN** muestra el icono `picture_as_pdf`, provisto por el molecule compartido `DownloadPdfButton`
-
----
 
 ### Requirement: Payments module frontend layering
 
@@ -349,3 +355,22 @@ El módulo frontend de pagos (`app/(private)/payments/_logic/`) SHALL definir la
 - **WHEN** la submisión del abono resulta en `FolioScopeMismatchError`
 - **THEN** el modal muestra el error como `formError` (banner inline) en lugar de cerrar el modal o mostrar un mensaje genérico irrecuperable
 
+### Requirement: Errores de exportación visibles en el historial
+
+La página `/payments/history` SHALL mostrar al usuario, como texto plano en un elemento con `role="alert"`, el mensaje de cualquier error ocurrido al descargar el PDF o el Excel, a partir del estado `exportError` del hook `usePaymentsHistory`. El sistema MUST limpiar el mensaje al iniciar un nuevo intento de exportación y MUST NOT renderizar ningún `role="alert"` cuando no hay error.
+
+#### Scenario: PDF sobre el tope muestra el mensaje con el límite real
+- **WHEN** el usuario hace clic en "Descargar PDF" y el backend responde 409 `{"error":"ReportTooLarge","limit":2000,"format":"pdf","suggestion":"xlsx"}`
+- **THEN** se muestra un `role="alert"` con "El conjunto de datos supera 2,000 registros para PDF. Descarga en Excel o aplica más filtros." y no se descarga ningún archivo
+
+#### Scenario: Error de red muestra el mensaje del error
+- **WHEN** la descarga falla por un error distinto de `ReportTooLarge`
+- **THEN** se muestra un `role="alert"` con el mensaje del error
+
+#### Scenario: Sin error no hay alerta
+- **WHEN** no ha ocurrido ningún error de exportación
+- **THEN** no se renderiza ningún elemento con `role="alert"`
+
+#### Scenario: Nuevo intento limpia el mensaje previo
+- **WHEN** hay un mensaje de error visible y el usuario inicia otra exportación
+- **THEN** el mensaje anterior se oculta mientras la nueva exportación está en curso

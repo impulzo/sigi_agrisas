@@ -180,4 +180,16 @@ describe("InventoryPage", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Global" }));
     expect(screen.getByText("Sin productos")).toBeInTheDocument();
   });
+
+  it("muestra el toast con exportError del hook (regresión: antes se perdía en silencio)", () => {
+    mockUseInventoryReport.mockReturnValue({ ...emptyHookReturn(), exportError: new Error("Falló la exportación") });
+    render(<InventoryPage />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Falló la exportación");
+  });
+
+  it("no muestra toast cuando no hay error de exportación", () => {
+    mockUseInventoryReport.mockReturnValue(emptyHookReturn());
+    render(<InventoryPage />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

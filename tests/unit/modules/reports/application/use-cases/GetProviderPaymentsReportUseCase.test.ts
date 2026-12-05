@@ -26,7 +26,7 @@ function payment(over: Partial<InMemProviderPayment> = {}): InMemProviderPayment
 
 const req = (over = {}) => ({
   branchId: null, providerId: null, status: null, from: null, to: null,
-  page: 1, pageSize: 20, forExport: false, generatedBy: GEN, ...over,
+  page: 1, pageSize: 20, exportRowLimit: undefined, generatedBy: GEN, ...over,
 });
 
 function base(payments: InMemProviderPayment[]) {

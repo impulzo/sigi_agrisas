@@ -887,8 +887,8 @@ describe("ReportsController - getAccountStatementLedger", () => {
     expect(res.status).toBe(403);
   });
 
-  it("409 ReportTooLarge cuando el desglose excede 10000 movimientos en PDF", async () => {
-    const movements: InMemoryStatementMovement[] = Array.from({ length: 10001 }, (_, i) =>
+  const ledgerWithMovements = async (count: number, format: "pdf" | "xlsx") => {
+    const movements: InMemoryStatementMovement[] = Array.from({ length: count }, (_, i) =>
       accSaleMovement({
         id: `sale-${i}`,
         amount: 1,
@@ -896,12 +896,27 @@ describe("ReportsController - getAccountStatementLedger", () => {
       })
     );
     const ctrl = makeAccountController([accCustomer()], movements);
-    const res = await ctrl.getAccountStatementLedger(
-      req(`${BASE_URL}/account-statements/${CUSTOMER_ID}?format=pdf`, authHeaders()),
+    return ctrl.getAccountStatementLedger(
+      req(`${BASE_URL}/account-statements/${CUSTOMER_ID}?format=${format}`, authHeaders()),
       CUSTOMER_ID
     );
+  };
+
+  it("409 ReportTooLarge en PDF sobre el tope PDF, con suggestion xlsx", async () => {
+    const res = await ledgerWithMovements(2001, "pdf");
     expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 10000 });
+    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 2000, format: "pdf", suggestion: "xlsx" });
+  });
+
+  it("xlsx sobre el tope PDF sigue permitido", async () => {
+    const res = await ledgerWithMovements(2001, "xlsx");
+    expect(res.status).toBe(200);
+  });
+
+  it("409 ReportTooLarge en xlsx sobre 10000 movimientos, sin suggestion", async () => {
+    const res = await ledgerWithMovements(10001, "xlsx");
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 10000, format: "xlsx" });
   });
 });
 
@@ -1532,17 +1547,80 @@ describe("ReportsController - getSalesByProductReport", () => {
     expect(body.rowsTotal).toBe(1);
   });
 
-  it("409 ReportTooLarge al exportar con más de 10000 combinaciones", async () => {
+  const salesByProductWithRows = async (format: "pdf" | "xlsx", rowsTotal: number) => {
     const ctrl = makeSalesByProductController({
       totals: { ticketCount: 1, subtotal: 100, taxTotal: 16, total: 116 },
       rows: [],
-      rowsTotal: 10001,
+      rowsTotal,
     });
-    const res = await ctrl.getSalesByProductReport(req(`${URL}?format=pdf`, authHeaders()));
+    return ctrl.getSalesByProductReport(req(`${URL}?format=${format}`, authHeaders()));
+  };
+
+  it("409 ReportTooLarge en PDF sobre el tope PDF, con suggestion xlsx", async () => {
+    const res = await salesByProductWithRows("pdf", 2001);
     expect(res.status).toBe(409);
-    const body = await res.json();
-    expect(body.error).toBe("ReportTooLarge");
-    expect(body.limit).toBe(10000);
+    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 2000, format: "pdf", suggestion: "xlsx" });
+  });
+
+  it("xlsx sobre el tope PDF sigue permitido", async () => {
+    const res = await salesByProductWithRows("xlsx", 2001);
+    expect(res.status).toBe(200);
+  });
+
+  it("409 ReportTooLarge en xlsx sobre 10000 combinaciones, sin suggestion", async () => {
+    const res = await salesByProductWithRows("xlsx", 10001);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 10000, format: "xlsx" });
+  });
+});
+
+describe("ReportsController - tope de export por formato (compras / pagos a proveedores)", () => {
+  const purchasesWithTotal = async (format: "pdf" | "xlsx", total: number) => {
+    const repo = new InMemoryPurchaseRepository();
+    jest.spyOn(repo, "findAll").mockResolvedValue({ items: [], total });
+    return makePurchasesController(repo).getPurchasesReport(
+      req(`${BASE_URL}/purchases?format=${format}`, authHeaders())
+    );
+  };
+
+  const providerPaymentsWithTotal = async (format: "pdf" | "xlsx", total: number) => {
+    const repo = new InMemoryProviderPaymentReportRepository([]);
+    jest.spyOn(repo, "findAll").mockResolvedValue({ items: [], total });
+    const ctrl = new ReportsController(
+      new GetInventoryStockReportUseCase(new InMemoryInventoryReportRepository([])),
+      new GetPaymentHistoryReportUseCase(new InMemoryPaymentReportRepository([])),
+      ...(Object.values(emptyAccountUseCases()).slice(0, 3) as [never, never, never]),
+      emptySalesCutUseCase(), emptyCashCutUseCase(), emptyDepartmentPriceListUseCase(),
+      emptyPurchasesUseCase(), new GetProviderPaymentsReportUseCase(repo), emptySalesByProductUseCase(), emptyCollectionsUseCase(),
+      makeAuthz(), new GetTicketSettingsUseCase(new InMemoryTicketSettingsRepository())
+    );
+    return ctrl.getProviderPaymentsReport(req(`${BASE_URL}/purchases/provider-payments?format=${format}`, authHeaders()));
+  };
+
+  it.each([
+    ["compras", purchasesWithTotal],
+    ["pagos a proveedores", providerPaymentsWithTotal],
+  ])("%s: 409 en PDF sobre el tope PDF con suggestion xlsx", async (_n, run) => {
+    const res = await run("pdf", 2001);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 2000, format: "pdf", suggestion: "xlsx" });
+  });
+
+  it.each([
+    ["compras", purchasesWithTotal],
+    ["pagos a proveedores", providerPaymentsWithTotal],
+  ])("%s: xlsx sobre el tope PDF sigue permitido", async (_n, run) => {
+    const res = await run("xlsx", 2001);
+    expect(res.status).toBe(200);
+  });
+
+  it.each([
+    ["compras", purchasesWithTotal],
+    ["pagos a proveedores", providerPaymentsWithTotal],
+  ])("%s: 409 en xlsx sobre 10000, sin suggestion", async (_n, run) => {
+    const res = await run("xlsx", 10001);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 10000, format: "xlsx" });
   });
 });
 

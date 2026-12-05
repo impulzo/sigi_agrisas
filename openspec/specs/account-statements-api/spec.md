@@ -153,7 +153,7 @@ El recibo SHALL incluir el logo del negocio en el encabezado (tamaño normal, al
 - **THEN** responde `200 application/pdf`, el bloque `sale` del DTO es `null`, y la línea "Aplicado a" del PDF muestra "Saldo general (sin venta asociada)" en vez de un folio
 
 ### Requirement: Opening balance and date range
-El endpoint de desglose SHALL aceptar `?from` y `?to`. Con `from` presente, el sistema SHALL calcular `openingBalance` como `customer.initialBalance` más la suma de ventas a crédito vigentes menos abonos `completed` con fecha anterior a `from`, y el `runningBalance` SHALL arrancar en ese `openingBalance` listando solo los movimientos del rango. Sin `from`, `openingBalance` SHALL ser igual a `customer.initialBalance` (no `0` fijo) y se listan todos los movimientos desde el inicio.
+El endpoint de desglose SHALL aceptar `?from` y `?to`. Con `from` presente, el sistema SHALL calcular `openingBalance` como `customer.initialBalance` más la suma de ventas a crédito vigentes menos abonos `completed` con fecha anterior a `from`, **mediante una query SQL de agregación (`SUM`) ejecutada en la base de datos — no cargando todos los movimientos al lambda para filtrar en JavaScript**. El sistema SHALL cargar al lambda únicamente los movimientos cuya `createdAt` esté dentro del rango `[from, to]`. El `runningBalance` SHALL arrancar en ese `openingBalance` listando solo los movimientos del rango. Sin `from`, `openingBalance` SHALL ser igual a `customer.initialBalance` (no `0` fijo) y se listan todos los movimientos desde el inicio; en este caso el sistema PUEDE aplicar un límite defensivo (`take`) para evitar cargas excesivas en clientes con historial muy largo.
 
 #### Scenario: Rango con saldo inicial
 - **WHEN** se envía `?from=2026-07-01&to=2026-07-31` y el cliente tenía saldo previo (incluyendo su `initialBalance`)
@@ -167,6 +167,18 @@ El endpoint de desglose SHALL aceptar `?from` y `?to`. Con `from` presente, el s
 - **WHEN** no se envía `from` y el cliente tiene `initialBalance = 1500` (deuda histórica capturada al migrar)
 - **THEN** `openingBalance` es `1500` y el `runningBalance` del primer movimiento parte de esa base
 
+#### Scenario: openingBalance SQL coincide con cálculo JS sobre el histórico completo
+- **WHEN** se consulta el ledger con `?from=F` y los resultados incluyen `openingBalance`
+- **THEN** el `openingBalance` es idéntico al que produciría `AccountLedgerBuilder.build(todos_los_movimientos_hasta_F)` sobre los mismos datos (sin diferencia de redondeo)
+
+#### Scenario: Lambda no carga movimientos fuera del rango
+- **WHEN** un cliente tiene 5 000 movimientos históricos y se consulta con `?from=2026-10-01&to=2026-10-31`
+- **THEN** solo los movimientos de octubre llegan al lambda; los 4 900+ movimientos anteriores no se hidratan en memoria
+
+#### Scenario: Abono sin venta visible en el rango
+- **WHEN** se consulta con `?from=` y un abono del rango pertenece a una venta anterior a `from` (folded en `openingBalance`, ausente de `movements[]`)
+- **THEN** ese abono aparece en un único grupo final de `groups[]` con `sale: null`, junto a cualquier otro abono en la misma situación
+
 ### Requirement: Running balance domain service
 El sistema SHALL calcular `runningBalance` en un servicio de dominio puro `AccountLedgerBuilder` sin I/O. Dado `movements[]` y `openingBalance`, SHALL ordenar por fecha ascendente (ventas antes que abonos en el mismo instante) y acumular `runningBalance = prev + debit − credit`, donde `debit` solo aplica a `sale_credit` no cancelado y `credit` solo a `payment` `completed`. El redondeo SHALL ser half-to-even (banker's) a 4 decimales, consistente con los `*TotalsCalculator`.
 
@@ -177,7 +189,7 @@ El sistema SHALL calcular `runningBalance` en un servicio de dominio puro `Accou
 ---
 
 ### Requirement: PDF export and format selection
-Ambos endpoints SHALL aceptar `?format=json` (default), `?format=pdf` o `?format=xlsx`. Con `pdf`, el sistema SHALL responder `200 application/pdf` con `Content-Disposition: attachment; filename="account-statement-<scope>-YYYY-MM-DD.pdf"`, generado con `@react-pdf/renderer` (`AccountStatementPdf`), incluyendo encabezado con cliente/rango/`generatedBy` y saldo inicial/final. Con `xlsx`, el sistema SHALL responder `200 application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` con `Content-Disposition: attachment; filename="account-statement-<scope>-YYYY-MM-DD.xlsx"`, generado con la librería `xlsx` (SheetJS): el endpoint de resumen SHALL producir una fila por cliente con las mismas columnas de la tabla resumen (cliente, total cargado, total abonado, saldo, límite, disponible); el endpoint de libro mayor SHALL producir, por cada grupo de `groups[]`, una fila para la venta (si `sale` no es `null`) seguida inmediatamente por una fila por cada abono de `payments[]` y una fila de subtotal `"Saldo ticket"` con el `ticketBalance` del grupo — mismas columnas de movimiento ya existentes (Serie, Factura, Vencimiento, Referencia, F.Pgo, Cargo, Abono, Saldo, Estado) tanto para la fila de venta como para las de abono. Un `format` distinto de `json`/`pdf`/`xlsx` SHALL responder `400 {"error":"Invalid format. Allowed: json, pdf, xlsx"}`. Un desglose con más de 10 000 movimientos en formato `pdf` o `xlsx` SHALL responder `409 {"error":"ReportTooLarge","limit":10000}`.
+Ambos endpoints SHALL aceptar `?format=json` (default), `?format=pdf` o `?format=xlsx`. Con `pdf`, el sistema SHALL responder `200 application/pdf` con `Content-Disposition: attachment; filename="account-statement-<scope>-YYYY-MM-DD.pdf"`, generado con `@react-pdf/renderer` (`AccountStatementPdf`), incluyendo encabezado con cliente/rango/`generatedBy` y saldo inicial/final. Con `xlsx`, el sistema SHALL responder `200 application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` con `Content-Disposition: attachment; filename="account-statement-<scope>-YYYY-MM-DD.xlsx"`, generado con la librería `xlsx` (SheetJS): el endpoint de resumen SHALL producir una fila por cliente con las mismas columnas de la tabla resumen (cliente, total cargado, total abonado, saldo, límite, disponible); el endpoint de libro mayor SHALL producir, por cada grupo de `groups[]`, una fila para la venta (si `sale` no es `null`) seguida inmediatamente por una fila por cada abono de `payments[]` y una fila de subtotal `"Saldo ticket"` con el `ticketBalance` del grupo — mismas columnas de movimiento ya existentes (Serie, Factura, Vencimiento, Referencia, F.Pgo, Cargo, Abono, Saldo, Estado) tanto para la fila de venta como para las de abono. Un `format` distinto de `json`/`pdf`/`xlsx` SHALL responder `400 {"error":"Invalid format. Allowed: json, pdf, xlsx"}`. El tope de movimientos SHALL ser por formato según la capability `report-export-limits`: un desglose con más de `PDF_ROW_LIMIT` (default 2 000) movimientos en `format=pdf`, o con más de 10 000 en `format=xlsx`, SHALL responder `409 {"error":"ReportTooLarge","limit":<tope del formato>,"format":"pdf|xlsx"}` (con `"suggestion":"xlsx"` en pdf cuando el desglose no supera 10 000).
 
 El header del PDF (ambos endpoints: resumen y libro mayor) SHALL incluir el logo del negocio (tamaño reducido), la razón social (si está configurada), la dirección y el RFC del negocio, resueltos vía `toPdfIssuer` — mismo mecanismo de resolución y fallback que el logo. Cuando dirección o RFC sean `null`, el header SHALL omitir esa línea. El header del libro mayor SHALL conservar el nombre del cliente ya mostrado en su título (`"Estado de Cuenta — {customer.name}"`) sin cambio. Los colores de tabla SHALL provenir de la paleta de marca compartida (`pdfTheme`).
 
@@ -199,7 +211,7 @@ El header del PDF (ambos endpoints: resumen y libro mayor) SHALL incluir el logo
 
 #### Scenario: Reporte demasiado grande
 - **WHEN** el desglose supera 10 000 movimientos y `format=pdf` o `format=xlsx`
-- **THEN** responde `409 {"error":"ReportTooLarge","limit":10000}`
+- **THEN** responde `409 {"error":"ReportTooLarge","limit":<tope del formato>,"format":"pdf|xlsx"}`
 
 #### Scenario: PDF incluye logo del negocio
 - **WHEN** un usuario con permiso agrega `?format=pdf` en cualquiera de los dos endpoints
@@ -208,6 +220,14 @@ El header del PDF (ambos endpoints: resumen y libro mayor) SHALL incluir el logo
 #### Scenario: PDF incluye dirección y RFC del negocio, libro mayor conserva el nombre del cliente
 - **WHEN** un usuario con permiso agrega `?format=pdf` al endpoint de libro mayor de un cliente, y `TicketSettings.businessAddress`/`businessRfc` tienen valor
 - **THEN** el header muestra ambos datos junto al logo, y el título del documento sigue mostrando el nombre del cliente sin cambio
+
+#### Scenario: PDF excede el tope PDF pero cabe en XLSX
+- **WHEN** el desglose de movimientos supera `PDF_ROW_LIMIT` (default 2 000) sin superar 10 000 y `format=pdf`
+- **THEN** responde `409 {"error":"ReportTooLarge","limit":<PDF_ROW_LIMIT>,"format":"pdf","suggestion":"xlsx"}` sin invocar `renderToBuffer`
+
+#### Scenario: XLSX del mismo dataset sigue permitido
+- **WHEN** el desglose de movimientos supera `PDF_ROW_LIMIT` sin superar 10 000 y `format=xlsx`
+- **THEN** responde `200` con el archivo xlsx adjunto
 
 ### Requirement: Branch scoping for account statements
 Ambos endpoints SHALL aplicar `resolveScopedBranchId(req, filters.branchId, authz)`. Sin `branches:access_all`, las agregaciones y el libro mayor SHALL limitarse a `branch_id = x-user-branch-id`, incluyendo la consulta de `openingBalance`. Un usuario sin bypass SHALL NO ver movimientos de sucursales fuera de su scope.

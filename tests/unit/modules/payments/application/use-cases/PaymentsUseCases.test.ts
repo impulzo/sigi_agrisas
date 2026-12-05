@@ -421,7 +421,7 @@ describe("GetPaymentHistoryReportUseCase", () => {
     await seedMultiplePayments(repo, 5);
 
     const useCase = new GetPaymentHistoryReportUseCase(repo);
-    const result = await useCase.execute({ filters: {}, page: 1, pageSize: 3, forPdf: false });
+    const result = await useCase.execute({ filters: {}, page: 1, pageSize: 3, exportRowLimit: undefined });
 
     expect(result.total).toBe(5);
     expect(result.items).toHaveLength(3);
@@ -438,13 +438,13 @@ describe("GetPaymentHistoryReportUseCase", () => {
     await seedMultiplePayments(repo, 5);
 
     const useCase = new GetPaymentHistoryReportUseCase(repo);
-    const result = await useCase.execute({ filters: {}, page: 1, pageSize: 10, forPdf: true });
+    const result = await useCase.execute({ filters: {}, page: 1, pageSize: 10, exportRowLimit: 2000 });
 
     expect(result.items).toHaveLength(5);
     expect(result.tooLarge).toBe(false);
   });
 
-  it("sets tooLarge=true when total exceeds 10000 for PDF mode", async () => {
+  it("sets tooLarge=true when total exceeds the export row limit", async () => {
     const repo = makeRepo();
 
     // Inject a large findHistory result by seeding many payments
@@ -453,19 +453,25 @@ describe("GetPaymentHistoryReportUseCase", () => {
       ...repo,
       findHistory: async () => ({
         items: [],
-        total: 10001,
+        total: 2001,
         totalAmountCompleted: 0,
         totalAmountCancelled: 0,
-        completedCount: 10001,
+        completedCount: 2001,
         cancelledCount: 0,
       }),
     } as unknown as InMemoryPaymentRepository;
 
     const useCase = new GetPaymentHistoryReportUseCase(mockRepo);
-    const result = await useCase.execute({ filters: {}, page: 1, pageSize: 10, forPdf: true });
+    const result = await useCase.execute({ filters: {}, page: 1, pageSize: 10, exportRowLimit: 2000 });
 
     expect(result.tooLarge).toBe(true);
-    expect(result.total).toBe(10001);
+    expect(result.total).toBe(2001);
+
+    const atLimit = await new GetPaymentHistoryReportUseCase({
+      ...mockRepo,
+      findHistory: async () => ({ items: [], total: 2000, totalAmountCompleted: 0, totalAmountCancelled: 0, completedCount: 2000, cancelledCount: 0 }),
+    } as unknown as InMemoryPaymentRepository).execute({ filters: {}, page: 1, pageSize: 10, exportRowLimit: 2000 });
+    expect(atLimit.tooLarge).toBe(false);
   });
 
   it("filters by branchId", async () => {
@@ -473,7 +479,7 @@ describe("GetPaymentHistoryReportUseCase", () => {
     await seedMultiplePayments(repo, 3);
 
     const useCase = new GetPaymentHistoryReportUseCase(repo);
-    const result = await useCase.execute({ filters: { branchId: "other-branch" }, page: 1, pageSize: 20, forPdf: false });
+    const result = await useCase.execute({ filters: { branchId: "other-branch" }, page: 1, pageSize: 20, exportRowLimit: undefined });
 
     expect(result.total).toBe(0);
     expect(result.completedCount).toBe(0);
@@ -489,7 +495,7 @@ describe("GetPaymentHistoryReportUseCase", () => {
     await cancelUC.execute(r1.dto.id, "Test", USER_ID);
 
     const useCase = new GetPaymentHistoryReportUseCase(repo);
-    const result = await useCase.execute({ filters: {}, page: 1, pageSize: 20, forPdf: false });
+    const result = await useCase.execute({ filters: {}, page: 1, pageSize: 20, exportRowLimit: undefined });
 
     expect(result.total).toBe(2);
     expect(result.completedCount).toBe(1);
@@ -504,7 +510,7 @@ describe("GetPaymentHistoryReportUseCase", () => {
     await registerUC.execute({ saleId: SALE_ID, paymentMethodId: PM_ID, folioId: FOLIO_ID, amount: 1000, notes: null, userId: USER_ID, callerBranchId: null });
 
     const useCase = new GetPaymentHistoryReportUseCase(repo);
-    const result = await useCase.execute({ filters: {}, page: 1, pageSize: 20, forPdf: false });
+    const result = await useCase.execute({ filters: {}, page: 1, pageSize: 20, exportRowLimit: undefined });
 
     expect(result.items).toHaveLength(1);
     expect(result.items[0].saleTotal).toBe(1000);

@@ -1,4 +1,5 @@
 import { authFetch, NetworkError, UnauthenticatedError, ForbiddenError } from "../../../../_lib/authFetch";
+import type { ReportTooLargeBody } from "../../../../_lib/reportTooLarge";
 import type { ExpensesReportDto } from "../types/api";
 import type { ExpenseFilters } from "../types/domain";
 import { ReportTooLargeError } from "../errors";
@@ -17,8 +18,8 @@ function buildParams(format: "json" | "pdf" | "xlsx", filters: ExpenseFilters, e
 
 async function handleTooLarge(res: Response): Promise<void> {
   if (res.status === 409) {
-    const data = (await res.json()) as { error: string };
-    if (data.error === "ReportTooLarge") throw new ReportTooLargeError();
+    const data = (await res.json()) as ReportTooLargeBody;
+    if (data.error === "ReportTooLarge") throw new ReportTooLargeError(data);
   }
 }
 

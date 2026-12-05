@@ -2,8 +2,6 @@ import { formatMoney as money } from "@/shared/domain/services/formatMoney";
 import { ProviderPaymentReportRepository, ProviderPaymentsReportRow } from "../ports/ProviderPaymentReportRepository";
 import { ProviderPaymentsReportResponseDto, ProviderPaymentsReportRowDto } from "../dto/ProviderPaymentsReportResponseDto";
 
-const EXPORT_ROW_LIMIT = 10_000;
-
 export interface GetProviderPaymentsReportRequest {
   branchId: string | null;
   providerId: string | null;
@@ -12,13 +10,14 @@ export interface GetProviderPaymentsReportRequest {
   to: Date | null;
   page: number;
   pageSize: number;
-  forExport: boolean;
+  exportRowLimit?: number;
   generatedBy: { userId: string; email: string };
 }
 
 export interface GetProviderPaymentsReportResult {
   dto: ProviderPaymentsReportResponseDto;
   tooLarge: boolean;
+  total: number;
 }
 
 
@@ -49,11 +48,11 @@ export class GetProviderPaymentsReportUseCase {
       to: req.to,
     };
 
-    const { items, total } = req.forExport
-      ? await this.repo.findAll(filters, { page: 1, pageSize: EXPORT_ROW_LIMIT + 1 })
+    const { items, total } = req.exportRowLimit !== undefined
+      ? await this.repo.findAll(filters, { page: 1, pageSize: req.exportRowLimit + 1 })
       : await this.repo.findAll(filters, { page: req.page, pageSize: req.pageSize });
 
-    const tooLarge = req.forExport && total > EXPORT_ROW_LIMIT;
+    const tooLarge = req.exportRowLimit !== undefined && total > req.exportRowLimit;
 
     const rows = items.map(toRowDto);
     const totalAmount = items.reduce((acc, r) => acc + r.amount, 0);
@@ -72,6 +71,6 @@ export class GetProviderPaymentsReportUseCase {
       rows,
     };
 
-    return { dto, tooLarge };
+    return { dto, tooLarge, total: total };
   }
 }

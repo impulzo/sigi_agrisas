@@ -1,4 +1,6 @@
 import { authFetch, NetworkError } from "../../../../_lib/authFetch";
+import { ReportTooLargeError } from "../../../../_lib/reportTooLarge";
+import type { ReportTooLargeBody } from "../../../../_lib/reportTooLarge";
 import type {
   AccountStatementSummaryDto,
   AccountStatementLedgerDto,
@@ -9,12 +11,6 @@ import type {
 } from "../types/domain";
 
 const BASE = "/api/v1/admin/reports/account-statements";
-
-function reportTooLarge(): Error {
-  const e = new Error("El conjunto de datos supera 10,000 registros. Aplica más filtros.");
-  e.name = "ReportTooLargeError";
-  return e;
-}
 
 function summaryParams(f: AccountStatementsSummaryFilters): URLSearchParams {
   const p = new URLSearchParams();
@@ -106,8 +102,8 @@ export async function downloadAccountStatementLedgerPdf(
     throw new NetworkError();
   }
   if (res.status === 409) {
-    const data = (await res.json()) as { error: string };
-    if (data.error === "ReportTooLarge") throw reportTooLarge();
+    const data = (await res.json()) as ReportTooLargeBody;
+    if (data.error === "ReportTooLarge") throw new ReportTooLargeError(data);
   }
   if (!res.ok) throw new NetworkError();
   return res.blob();
@@ -143,8 +139,8 @@ export async function downloadAccountStatementLedgerXlsx(
     throw new NetworkError();
   }
   if (res.status === 409) {
-    const data = (await res.json()) as { error: string };
-    if (data.error === "ReportTooLarge") throw reportTooLarge();
+    const data = (await res.json()) as ReportTooLargeBody;
+    if (data.error === "ReportTooLarge") throw new ReportTooLargeError(data);
   }
   if (!res.ok) throw new NetworkError();
   return res.blob();

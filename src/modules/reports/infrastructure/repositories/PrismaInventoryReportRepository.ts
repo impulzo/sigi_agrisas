@@ -15,9 +15,22 @@ export class PrismaInventoryReportRepository implements InventoryReportRepositor
           ? { product: { departmentId: filters.departmentId } }
           : {}),
       },
-      include: {
-        product: { include: { department: true } },
-        branch: true,
+      select: {
+        branchId: true,
+        productId: true,
+        quantity: true,
+        reservedQuantity: true,
+        reorderPoint: true,
+        product: {
+          select: {
+            code: true,
+            name: true,
+            unit: true,
+            departmentId: true,
+            department: { select: { code: true, name: true } },
+          },
+        },
+        branch: { select: { code: true, name: true, isHeadquarters: true } },
       },
       orderBy: [
         { branch: { name: "asc" } },

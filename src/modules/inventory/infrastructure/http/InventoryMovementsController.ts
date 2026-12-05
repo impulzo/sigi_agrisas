@@ -1,20 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { renderToBuffer } from "@react-pdf/renderer";
 import React from "react";
 import { GetKardexReportUseCase } from "../../application/use-cases/GetKardexReportUseCase";
 import { RebuildInventoryArticleUseCase } from "../../application/use-cases/RebuildInventoryArticleUseCase";
 import { ProductNotFoundError } from "@/modules/products/domain/errors/ProductNotFoundError";
 import { InvalidKardexRangeError } from "../../domain/errors/InvalidKardexRangeError";
-import { KardexReportPdf } from "../pdf/KardexReportPdf";
-import { buildKardexWorkbook } from "../xlsx/buildKardexWorkbook";
 import { requirePermission } from "@/modules/rbac/infrastructure/http/requirePermission";
 import { enforceBranchScope, resolveScopedBranchId } from "@/modules/rbac/infrastructure/http/enforceBranchScope";
 import { AuthorizationService } from "@/modules/rbac/application/ports/AuthorizationService";
 import { GetTicketSettingsUseCase } from "@/modules/settings/application/use-cases/GetTicketSettingsUseCase";
 import { toPdfIssuer } from "@/shared/infrastructure/pdf/pdfIssuer";
-
-const MAX_MOVEMENTS = 10000;
+import { exportRowLimit, reportTooLargeResponse } from "@/shared/infrastructure/http/exportLimits";
 
 const kardexQuerySchema = z.object({
   productId: z.string().uuid("productId must be a valid UUID"),
@@ -79,13 +75,15 @@ export class InventoryMovementsController {
         to,
       });
 
-      if (report.movements.length > MAX_MOVEMENTS) {
-        return NextResponse.json({ error: "ReportTooLarge", tooLarge: true }, { status: 409 });
+      if (report.movements.length > exportRowLimit(parsed.data.format)) {
+        return reportTooLargeResponse(parsed.data.format, report.movements.length, { tooLarge: true });
       }
 
       if (parsed.data.format === "pdf") {
         const settings = await this.getTicketSettingsUseCase.execute();
         const issuer = toPdfIssuer(settings);
+        const { renderToBuffer } = await import("@react-pdf/renderer");
+        const { KardexReportPdf } = await import("../pdf/KardexReportPdf");
         const pdfBuffer = await renderToBuffer(
           React.createElement(KardexReportPdf, {
             data: report,
@@ -104,6 +102,7 @@ export class InventoryMovementsController {
       }
 
       if (parsed.data.format === "xlsx") {
+        const { buildKardexWorkbook } = await import("../xlsx/buildKardexWorkbook");
         const workbook = buildKardexWorkbook(report);
         return new NextResponse(workbook as unknown as BodyInit, {
           status: 200,

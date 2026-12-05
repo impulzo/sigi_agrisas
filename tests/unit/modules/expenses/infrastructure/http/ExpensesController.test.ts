@@ -415,20 +415,44 @@ describe("ExpensesController.report", () => {
     expect(res.headers.get("Content-Type")).toBe("application/pdf");
   });
 
-  it("409 ReportTooLarge cuando excede el límite en modo pdf", async () => {
+  const reportWithTotal = async (format: "pdf" | "xlsx", total: number) => {
     const repo = new InMemoryExpenseRepository();
     const mockRepo = {
       ...repo,
-      findHistory: jest.fn().mockResolvedValue({ items: [], total: 10001, totalAmount: "0" }),
+      findHistory: jest.fn().mockResolvedValue({ items: [], total, totalAmount: "0" }),
     } as unknown as InMemoryExpenseRepository;
     const { controller } = buildController({ bypass: true, repo: mockRepo });
-    const res = await controller.report(
-      req("GET", "/expenses/report?format=pdf", undefined, { "x-user-branch-id": "" })
+    return controller.report(
+      req("GET", `/expenses/report?format=${format}`, undefined, { "x-user-branch-id": "" })
     );
+  };
+
+  it("409 ReportTooLarge en pdf sobre el tope PDF, con suggestion xlsx", async () => {
+    const res = await reportWithTotal("pdf", 2001);
     expect(res.status).toBe(409);
-    const body = await res.json();
-    expect(body.error).toBe("ReportTooLarge");
-    expect(body.limit).toBe(10000);
+    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 2000, format: "pdf", suggestion: "xlsx" });
+  });
+
+  it("409 ReportTooLarge en pdf sobre 10 000 no sugiere xlsx", async () => {
+    const res = await reportWithTotal("pdf", 10001);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 2000, format: "pdf" });
+  });
+
+  it("pdf en el borde exacto del tope pasa", async () => {
+    const res = await reportWithTotal("pdf", 2000);
+    expect(res.status).toBe(200);
+  });
+
+  it("xlsx sobre el tope PDF sigue permitido", async () => {
+    const res = await reportWithTotal("xlsx", 2001);
+    expect(res.status).toBe(200);
+  });
+
+  it("409 ReportTooLarge en xlsx sobre 10 000, sin suggestion", async () => {
+    const res = await reportWithTotal("xlsx", 10001);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 10000, format: "xlsx" });
   });
 
   it("400 con filtro de fecha malformado", async () => {
