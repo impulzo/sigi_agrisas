@@ -26,6 +26,8 @@ import { ProductsController } from "@/modules/products/infrastructure/http/Produ
 import { ProductPricesController } from "@/modules/products/infrastructure/http/ProductPricesController";
 import { ProductDosificationsController } from "@/modules/products/infrastructure/http/ProductDosificationsController";
 import { branchRepo } from "@/modules/branches/infrastructure/di/container";
+import { ListBranchCatalogPricingUseCase } from "@/modules/products/application/use-cases/ListBranchCatalogPricingUseCase";
+import { BranchCatalogPricingController } from "@/modules/products/infrastructure/http/BranchCatalogPricingController";
 
 const departmentRepo = new PrismaDepartmentRepository(prisma);
 const taxRateRepo = new PrismaTaxRateRepository(prisma);
@@ -59,4 +61,8 @@ export const productDosificationsController = new ProductDosificationsController
   new CreateProductDosificationUseCase(productRepo, priceRepo, dosificationRepo, pricingSettingsRepo),
   new UpdateProductDosificationUseCase(priceRepo, dosificationRepo, pricingSettingsRepo),
   new SoftDeleteProductDosificationUseCase(dosificationRepo)
+);
+
+export const branchCatalogPricingController = new BranchCatalogPricingController(
+  new ListBranchCatalogPricingUseCase(priceRepo, dosificationRepo, pricingSettingsRepo, branchRepo)
 );

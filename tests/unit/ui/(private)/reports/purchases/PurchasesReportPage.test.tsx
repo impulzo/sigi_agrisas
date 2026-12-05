@@ -38,7 +38,7 @@ function baseHookResult(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockUseBranchesOptions.mockReturnValue({ options: [], isLoading: false });
+  mockUseBranchesOptions.mockReturnValue({ options: [], isLoading: false, refresh: jest.fn() });
   mockUseProviderSearch.mockReturnValue({ items: [], total: 0, isLoading: false, error: null, refresh: jest.fn() });
   mockUsePurchasesReport.mockReturnValue(baseHookResult());
   mockUseProviderPaymentsReport.mockReturnValue(baseHookResult());

@@ -22,7 +22,7 @@ const mockUseCustomerCollectionsReport = useCustomerCollectionsReport as jest.Mo
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockUseBranchesOptions.mockReturnValue({ options: [], isLoading: false });
+  mockUseBranchesOptions.mockReturnValue({ options: [], isLoading: false, refresh: jest.fn() });
   mockUseCustomerSearch.mockReturnValue({ items: [], total: 0, isLoading: false, error: null, refresh: jest.fn() });
   mockUseCurrentUser.mockReturnValue({
     userId: "u1", email: "admin@test.com", roles: ["admin"], branchId: null,

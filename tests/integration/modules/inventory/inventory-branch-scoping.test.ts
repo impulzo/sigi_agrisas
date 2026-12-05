@@ -258,7 +258,7 @@ describe("Inventory — branch scoping (integration real DB)", () => {
           originBranchId: branchAId,
           destinationBranchId: branchBId,
           transferDate: new Date().toISOString(),
-          items: [{ productId: product2Id, quantity: 3 }],
+          items: [{ productId: product2Id, description: "Traspaso de prueba", quantity: 3 }],
         },
         cashierId
       );

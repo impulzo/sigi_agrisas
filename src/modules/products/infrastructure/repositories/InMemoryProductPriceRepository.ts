@@ -24,6 +24,10 @@ export class InMemoryProductPriceRepository implements ProductPriceRepository {
     );
   }
 
+  async findByBranch(branchId: string): Promise<ProductPrice[]> {
+    return sortProductPricesForDisplay(this.store.filter((p) => p.branchId === branchId));
+  }
+
   async findById(id: string): Promise<ProductPrice | null> {
     return this.store.find((p) => p.id === id) ?? null;
   }

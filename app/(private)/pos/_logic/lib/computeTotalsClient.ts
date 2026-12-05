@@ -1,3 +1,5 @@
+import { roundHalfToEven } from "@/shared/domain/services/roundHalfToEven";
+
 export interface TotalsLine {
   quantity: number;
   unitPrice: number;
@@ -11,7 +13,7 @@ export interface TotalsLine {
 }
 
 /** Mirrors `src/modules/products/domain/services/isFractionalQuantity.ts` — duplicated here
- * because `app/` (frontend) may not import runtime code from `src/` (backend-only). */
+ * because `app/` (frontend) may not import runtime code from `src/modules/` (backend-only). */
 export function isFractionalQuantity(quantity: number): boolean {
   return Math.round(quantity * 10000) % 10000 !== 0;
 }
@@ -30,22 +32,6 @@ export interface TotalsResult {
   iepsTotal: number;
   taxTotal: number;
   total: number;
-}
-
-// Banker's rounding (round-half-to-even) to n decimal places
-function bankersRound(value: number, decimals: number): number {
-  const factor = Math.pow(10, decimals);
-  const shifted = value * factor;
-  const floor = Math.floor(shifted);
-  const diff = shifted - floor;
-  let rounded: number;
-  if (Math.abs(diff - 0.5) < 1e-10) {
-    // exactly half: round to even
-    rounded = floor % 2 === 0 ? floor : floor + 1;
-  } else {
-    rounded = Math.round(shifted);
-  }
-  return rounded / factor;
 }
 
 export function computeTotalsClient(lines: TotalsLine[], surchargePct = 0): TotalsResult {
@@ -72,23 +58,23 @@ export function computeTotalsClient(lines: TotalsLine[], surchargePct = 0): Tota
     // extracted from it (not added on top): lineSubtotal = lineGross / (1 + rates).
     const lineGross = Math.max(
       0,
-      bankersRound(line.quantity * effectiveUnitPrice * (1 - line.discountPct / 100), 4) -
+      roundHalfToEven(line.quantity * effectiveUnitPrice * (1 - line.discountPct / 100), 4) -
         (line.discountAmount ?? 0)
     );
     const divisor = 1 + effectiveIvaRate + effectiveIepsRate;
-    const lineSubtotal = bankersRound(lineGross / divisor, 4);
-    const lineIva = bankersRound(lineSubtotal * effectiveIvaRate, 4);
-    const lineIeps = bankersRound(lineSubtotal * effectiveIepsRate, 4);
+    const lineSubtotal = roundHalfToEven(lineGross / divisor, 4);
+    const lineIva = roundHalfToEven(lineSubtotal * effectiveIvaRate, 4);
+    const lineIeps = roundHalfToEven(lineSubtotal * effectiveIepsRate, 4);
     const lineTotal = lineGross;
 
     computed.push({ lineSubtotal, lineIva, lineIeps, lineTotal });
-    subtotal = bankersRound(subtotal + lineSubtotal, 4);
-    ivaTotal = bankersRound(ivaTotal + lineIva, 4);
-    iepsTotal = bankersRound(iepsTotal + lineIeps, 4);
-    total = bankersRound(total + lineTotal, 4);
+    subtotal = roundHalfToEven(subtotal + lineSubtotal, 4);
+    ivaTotal = roundHalfToEven(ivaTotal + lineIva, 4);
+    iepsTotal = roundHalfToEven(iepsTotal + lineIeps, 4);
+    total = roundHalfToEven(total + lineTotal, 4);
   }
 
-  const taxTotal = bankersRound(ivaTotal + iepsTotal, 4);
+  const taxTotal = roundHalfToEven(ivaTotal + iepsTotal, 4);
 
   return { lines: computed, subtotal, ivaTotal, iepsTotal, taxTotal, total };
 }

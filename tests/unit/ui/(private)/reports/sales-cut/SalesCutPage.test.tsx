@@ -34,7 +34,7 @@ describe("SalesCutPage — desgloses por departamento y producto", () => {
       userId: "u1", email: "admin@test.com", roles: ["admin"], branchId: null,
       isLoading: false, can: () => true, refresh: jest.fn(),
     });
-    mockUseBranchesOptions.mockReturnValue({ options: [], isLoading: false });
+    mockUseBranchesOptions.mockReturnValue({ options: [], isLoading: false, refresh: jest.fn() });
     mockUsePaymentMethodsOptions.mockReturnValue({ options: [], isLoading: false, refresh: jest.fn() });
     mockUseCashiersOptions.mockReturnValue({ options: [], isLoading: false, refresh: jest.fn() });
   });

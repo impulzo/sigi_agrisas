@@ -88,7 +88,7 @@ describe("useExpenseMutations", () => {
 
     const { result } = renderHook(() => useExpenseMutations());
 
-    let out;
+    let out: { expense: unknown; photoError: string | null } | null | undefined;
     await act(async () => {
       out = await result.current.createOne(CREATE_BODY, file);
     });

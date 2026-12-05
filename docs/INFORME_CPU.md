@@ -297,3 +297,53 @@ Tareas sin marcar en los `tasks.md` archivados: `reduce-cpu-serverless` 8.2, `re
 P0.1 y P0.2 quedaron cerrados en código. Orden sugerido ahora: **P1.4** (`xlsx` a `dependencies`, esfuerzo mínimo) → **P0.5** (bcrypt nativo / rehash a cost 8) → resto de **P1.2**.
 
 **Acción manual pendiente (usuario, Vercel):** `memory`/vCPU **no se configura por función** en Fluid Compute; es un ajuste de proyecto en Vercel y requiere plan Pro (el plan registrado del proyecto es Hobby, sin reconfirmar). Si se quiere subir CPU para los exports, hay que hacerlo ahí, fuera del código, y medir Active CPU p95 de las rutas de export antes/después junto con la tabla 9.4. Cierra también la task 7.6 de `reduce-pdf-row-cap`.
+
+---
+
+## 10. Línea base de producción y change `fix-cpu-pending-issues` (2026-12-05)
+
+Fuente: Observability del proyecto de producción, antes de desplegar estos cambios.
+
+### 10.1 Global
+
+| Métrica | 7 días | 30 días |
+|---|---|---|
+| Invocaciones de funciones | 315 000 | 729 000 |
+| Active CPU p75 | 126 ms | 115 ms |
+| TTFB p75 | 661 ms | 645 ms |
+| Cold start | 0.4 % | 0.6 % |
+| CPU throttle p75 | 6.5 % | 7.2 % |
+| Memoria promedio | 222 MB | 222 MB |
+
+Costos 2026-11-23 → 2026-12-05 (export de Vercel): 892 033 invocaciones, 3.41 h de Fluid Active CPU (13.8 ms por invocación), USD 11.19 de los que USD 8.67 son el plan.
+
+### 10.2 Por ruta (7 días)
+
+| Ruta | Invocaciones | Active CPU |
+|---|---|---|
+| `/api/v1/admin/products/[id]/prices` | 155 000 | 10 min |
+| `/api/v1/admin/products/[id]/dosifications` | 139 000 | 5 min |
+| `/api/v1/auth/refresh` | 7 600 | 1 min |
+| `/api/v1/admin/products` | 4 100 | 1 min |
+| `/api/v1/admin/payment-methods` | 862 | 19 s |
+| `/api/v1/admin/payments` | 115 | 6 s |
+| `/api/v1/admin/payments/history` | 12 | 2.4 s |
+| `/api/v1/admin/reports/account-statements` | 12 | 1.3 s |
+| `/api/v1/admin/reports/account-statements/[customerId]` | 6 | 2.0 s |
+| `/api/v1/admin/branches/[id]/inventory` | 86 | 4.1 s |
+| `/api/v1/admin/inventory/kardex` | 16 | 2.1 s |
+| `/api/v1/admin/expenses*` | sin datos | — |
+
+El §1–§3 de este informe no detectó la causa principal: la sincronización del catálogo offline pedía precios y dosificaciones producto por producto (93 % de las llamadas).
+
+### 10.3 Estado
+
+| Punto | Estado |
+|---|---|
+| Catálogo offline: una petición por sucursal (`/branches/[id]/catalog-pricing`) | Hecho en código; verificado en dev/test |
+| P1.4 `xlsx` en `dependencies` | Hecho |
+| §8.4 A tolerancias de redondeo en cliente | Hecho (POS, Compras y Devoluciones usan `roundHalfToEven`) |
+| Sondeo de conectividad cada 30 s (`HEAD /auth/refresh`, responde 405) | Pendiente |
+| P0.5, resto de P1.2, P1.1, P1.3, P2, SQL duplicado de devoluciones | Pendiente |
+
+Tras el despliegue, comparar las mismas métricas con ≥24 h de tráfico (las pestañas abiertas con el código anterior siguen llamando por producto hasta recargar).
