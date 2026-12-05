@@ -22,7 +22,7 @@ function base(page: SalesByProductPage) {
 
 const req = (over = {}) => ({
   branchId: null, departmentId: null, customerId: null,
-  from: FROM, to: TO, page: 1, pageSize: 20, forExport: false,
+  from: FROM, to: TO, page: 1, pageSize: 20, exportRowLimit: undefined,
   generatedBy: GEN,
   ...over,
 });
@@ -69,23 +69,29 @@ describe("GetSalesByProductReportUseCase", () => {
     expect(received).toEqual({ page: 3, pageSize: 50 });
   });
 
-  it("forExport=true fuerza page:1, pageSize:10001 sin importar los del request", async () => {
+  it("exportRowLimit fuerza page:1, pageSize:limit+1 sin importar los del request", async () => {
     let received: { page: number; pageSize: number } | null = null;
     await useCase((_f, page, pageSize) => {
       received = { page, pageSize };
       return EMPTY;
-    }).execute(req({ page: 3, pageSize: 50, forExport: true }));
+    }).execute(req({ page: 3, pageSize: 50, exportRowLimit: 2000 }));
 
-    expect(received).toEqual({ page: 1, pageSize: 10001 });
+    expect(received).toEqual({ page: 1, pageSize: 2001 });
   });
 
-  it("tooLarge=true cuando forExport=true y rowsTotal excede 10000", async () => {
-    const { tooLarge } = await base({ ...EMPTY, rowsTotal: 10001 }).execute(req({ forExport: true }));
+  it("tooLarge=true cuando hay exportRowLimit y rowsTotal lo excede; devuelve total", async () => {
+    const { tooLarge, total } = await base({ ...EMPTY, rowsTotal: 2001 }).execute(req({ exportRowLimit: 2000 }));
     expect(tooLarge).toBe(true);
+    expect(total).toBe(2001);
   });
 
-  it("tooLarge=false cuando rowsTotal excede 10000 pero no es export", async () => {
-    const { tooLarge } = await base({ ...EMPTY, rowsTotal: 10001 }).execute(req({ forExport: false }));
+  it("tooLarge=false en el borde exacto del límite", async () => {
+    const { tooLarge } = await base({ ...EMPTY, rowsTotal: 2000 }).execute(req({ exportRowLimit: 2000 }));
+    expect(tooLarge).toBe(false);
+  });
+
+  it("tooLarge=false cuando rowsTotal excede el límite pero no es export", async () => {
+    const { tooLarge } = await base({ ...EMPTY, rowsTotal: 10001 }).execute(req({ exportRowLimit: undefined }));
     expect(tooLarge).toBe(false);
   });
 

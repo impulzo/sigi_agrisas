@@ -26,9 +26,4 @@ export class ExpensePhotoTooLargeError extends Error {
   }
 }
 
-export class ReportTooLargeError extends Error {
-  constructor() {
-    super("El conjunto de datos supera 10,000 registros. Aplica más filtros.");
-    this.name = "ReportTooLargeError";
-  }
-}
+export { ReportTooLargeError } from "../../../_lib/reportTooLarge";

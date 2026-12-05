@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createElement } from "react";
-import { renderToBuffer } from "@react-pdf/renderer";
-import { InvoiceDocumentPdf } from "../pdf/InvoiceDocumentPdf";
 import { GetTicketSettingsUseCase } from "@/modules/settings/application/use-cases/GetTicketSettingsUseCase";
 import { StampInvoiceUseCase } from "../../application/use-cases/StampInvoiceUseCase";
 import { CancelInvoiceUseCase } from "../../application/use-cases/CancelInvoiceUseCase";
@@ -531,6 +529,8 @@ export class BillingController {
         );
         uniqueSatProductCodes.forEach((code, idx) => satProductCodeLabelByCode.set(code, labels[idx]));
       }
+      const { renderToBuffer } = await import("@react-pdf/renderer");
+      const { InvoiceDocumentPdf } = await import("../pdf/InvoiceDocumentPdf");
       const rendered = await renderToBuffer(
         createElement(InvoiceDocumentPdf, {
           data: {

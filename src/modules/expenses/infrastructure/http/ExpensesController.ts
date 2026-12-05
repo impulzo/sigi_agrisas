@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import React from "react";
 import { z } from "zod";
-import { renderToBuffer } from "@react-pdf/renderer";
 import { parseListQuery } from "@/shared/infrastructure/http/parseListQuery";
 import { uuidSchema } from "@/shared/infrastructure/http/validators";
 import { mapDomainError } from "@/shared/infrastructure/http/mapDomainError";
@@ -27,8 +26,7 @@ import { GetExpensesReportUseCase } from "@/modules/expenses/application/use-cas
 import { ExpenseNotFoundError } from "@/modules/expenses/domain/errors/ExpenseNotFoundError";
 import { ExpenseInvalidAmountError } from "@/modules/expenses/domain/errors/ExpenseInvalidAmountError";
 import { ExpenseHistoryRowDto, ExpensesReportDto, toExpenseHistoryRowDto } from "@/modules/expenses/application/dto/ExpenseReportDto";
-import { buildExpensesReportWorkbook } from "@/modules/expenses/infrastructure/xlsx/buildExpensesReportWorkbook";
-import { ExpensesReportPdf } from "@/modules/expenses/infrastructure/pdf/ExpensesReportPdf";
+import { exportRowLimit, reportTooLargeResponse } from "@/shared/infrastructure/http/exportLimits";
 
 const isoDateQuerySchema = z
   .string()
@@ -279,7 +277,8 @@ export class ExpensesController {
 
     const userId = req.headers.get("x-user-id") ?? "";
     const userEmail = req.headers.get("x-user-email") ?? "";
-    const isExport = parsed.data.format === "pdf" || parsed.data.format === "xlsx";
+    const exportFormat = parsed.data.format === "pdf" || parsed.data.format === "xlsx" ? parsed.data.format : undefined;
+    const isExport = exportFormat !== undefined;
 
     const result = await this.reportUseCase.execute({
       filters: {
@@ -291,11 +290,11 @@ export class ExpensesController {
       },
       page: parsed.data.page,
       pageSize: parsed.data.pageSize,
-      forPdf: isExport,
+      exportRowLimit: exportFormat ? exportRowLimit(exportFormat) : undefined,
     });
 
-    if (isExport && result.tooLarge) {
-      return NextResponse.json({ error: "ReportTooLarge", limit: 10000 }, { status: 409 });
+    if (exportFormat && result.tooLarge) {
+      return reportTooLargeResponse(exportFormat, result.total);
     }
 
     const generatedAt = new Date().toISOString();
@@ -326,6 +325,7 @@ export class ExpensesController {
     const dateStr = generatedAt.substring(0, 10);
 
     if (parsed.data.format === "xlsx") {
+      const { buildExpensesReportWorkbook } = await import("@/modules/expenses/infrastructure/xlsx/buildExpensesReportWorkbook");
       const workbookBuffer = buildExpensesReportWorkbook(dto);
       return new NextResponse(workbookBuffer as unknown as BodyInit, {
         status: 200,
@@ -338,6 +338,8 @@ export class ExpensesController {
 
     const settings = await this.getTicketSettingsUseCase.execute();
     const issuer = toPdfIssuer(settings);
+    const { renderToBuffer } = await import("@react-pdf/renderer");
+    const { ExpensesReportPdf } = await import("../pdf/ExpensesReportPdf");
     const pdfBuffer = await renderToBuffer(React.createElement(ExpensesReportPdf, { data: dto, issuer }) as never);
 
     return new NextResponse(pdfBuffer as unknown as BodyInit, {

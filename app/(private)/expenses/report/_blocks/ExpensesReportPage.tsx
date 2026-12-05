@@ -36,11 +36,10 @@ export function ExpensesReportPage() {
   const [to, setTo] = useState("");
   const [branchId, setBranchId] = useState("");
   const [includeInactive, setIncludeInactive] = useState(false);
-  const [toastError, setToastError] = useState<string | null>(null);
 
   const effectiveConcept = debouncedConcept.length >= CONCEPT_MIN_LENGTH ? debouncedConcept : undefined;
 
-  const { report, isLoading, error, isExporting, exportPdf, exportXlsx } = useExpensesReport({
+  const { report, isLoading, error, isExporting, exportError, exportPdf, exportXlsx } = useExpensesReport({
     page,
     pageSize,
     concept: effectiveConcept,
@@ -51,21 +50,11 @@ export function ExpensesReportPage() {
   });
 
   async function handleExportPdf() {
-    setToastError(null);
-    try {
-      await exportPdf();
-    } catch (err) {
-      if (err instanceof Error) setToastError(err.message);
-    }
+    await exportPdf();
   }
 
   async function handleExportXlsx() {
-    setToastError(null);
-    try {
-      await exportXlsx();
-    } catch (err) {
-      if (err instanceof Error) setToastError(err.message);
-    }
+    await exportXlsx();
   }
 
   function handleReset() {
@@ -180,12 +169,12 @@ export function ExpensesReportPage() {
           </>
         )}
 
-        {toastError && (
+        {exportError && (
           <div
             role="alert"
             className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-error-container text-on-error-container px-5 py-3 rounded-full text-body-sm shadow-lg z-50"
           >
-            {toastError}
+            {exportError.message}
           </div>
         )}
       </div>

@@ -433,7 +433,7 @@ Módulo `src/modules/payments/`. Spec: `payments-api`. Migración: `202606080000
 - `cancelledBy` y `userId` son `@db.Uuid`.
 - **Folio RB**: semilla `code='RB'`, `prefix='RB-'`, `scope='OPERATIONS'`. Cada abono consume un número secuencial. El folio de la cotización/venta fiscal es independiente. El backend valida `folio.scope === 'OPERATIONS'` antes de allocate; folios POS/INVENTORY → 400 `FolioScopeMismatch`.
 - **`payment_methods.isCredit`**: inmutable tras creación (PATCH lo ignora silenciosamente, igual que `code`).
-- **PDF**: `renderToBuffer(<PaymentHistoryPdf/>)` server-side con `@react-pdf/renderer`. Si `items.length > 10000` → 409 `tooLarge=true`.
+- **PDF**: `renderToBuffer(<PaymentHistoryPdf/>)` server-side con `@react-pdf/renderer`. Tope por formato (`src/shared/infrastructure/http/exportLimits.ts`): PDF `REPORT_PDF_ROW_LIMIT` (default 2 000, rango 100–10 000), XLSX 10 000; sobre el tope → 409 `{error:"ReportTooLarge",limit,format,suggestion?}`.
 - **`allocateFolio` compartido**: `src/shared/infrastructure/folios/allocateFolio.ts` — reutilizado por `PrismaSaleRepository`, `PrismaQuoteRepository`, `PrismaPaymentRepository`.
 
 **Branch scoping**: idéntico al resto — `resolveScopedBranchId` para `list` e `history`; `enforceBranchScope` cargando el recurso para `getById`/`cancel`/`listBySale`. Para `register` el `branchId` se extrae del sale.
@@ -471,7 +471,7 @@ Módulo `src/modules/expenses/`. Specs: `add-expenses-api` (change activo en `op
 - `DELETE /api/v1/admin/expenses/:id` — soft delete; 204
 - `POST /api/v1/admin/expenses/:id/photo` — upload foto multipart (`file` field); 413 si excede tamaño
 - `DELETE /api/v1/admin/expenses/:id/photo` — borrar foto; 204
-- `GET /api/v1/admin/expenses/report` — reporte `?format=json|pdf|xlsx`; filtros: branchId, concept, from/to, includeInactive; límite 10 000 rows → 409 `ReportTooLarge`
+- `GET /api/v1/admin/expenses/report` — reporte `?format=json|pdf|xlsx`; filtros: branchId, concept, from/to, includeInactive; tope por formato (PDF 2 000 configurable con `REPORT_PDF_ROW_LIMIT`, XLSX 10 000) → 409 `ReportTooLarge`
 
 **Foto**: port `ExpensePhotoStoragePort`, impl `SupabaseExpensePhotoStorage` (Supabase Storage bucket). `InMemoryExpensePhotoStorage` para tests.
 

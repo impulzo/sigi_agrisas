@@ -3,7 +3,6 @@ import { AccountStatementRepository } from "../ports/AccountStatementRepository"
 import { AccountLedgerBuilder } from "../../domain/services/AccountLedgerBuilder";
 import { groupLedgerBySale } from "../../domain/services/LedgerGrouper";
 import {
-  RawAccountMovement,
   AccountMovement,
   LedgerSort,
 } from "../../domain/value-objects/AccountMovement";
@@ -24,12 +23,6 @@ export interface GetAccountStatementLedgerRequest {
   /** Orden de presentación; no altera el `runningBalance` cronológico. */
   sort: LedgerSort;
   generatedBy: { userId: string; email: string };
-}
-
-function endOfDay(date: Date): Date {
-  const d = new Date(date);
-  d.setUTCHours(23, 59, 59, 999);
-  return d;
 }
 
 /**
@@ -102,25 +95,11 @@ export class GetAccountStatementLedgerUseCase {
 
     if (!data) throw new StatementCustomerNotFoundError(req.customerId);
 
-    // Split: movimientos previos al rango (opening) vs. dentro del rango (listados).
-    const toBoundary = req.to ? endOfDay(req.to) : null;
-    const before: RawAccountMovement[] = [];
-    const inRange: RawAccountMovement[] = [];
-
-    for (const m of data.movements) {
-      if (req.from && m.date < req.from) {
-        before.push(m);
-        continue;
-      }
-      if (toBoundary && m.date > toBoundary) continue;
-      inRange.push(m);
-    }
-
-    const openingBalance = req.from
-      ? AccountLedgerBuilder.closingBalance(before, data.customer.initialBalance)
-      : data.customer.initialBalance;
+    // openingBalance is now computed by the repository via SQL aggregation (pre-range sums).
+    // data.movements already contains only movements within [from, to].
+    const openingBalance = data.openingBalance;
     // Saldo corrido cronológico (universo completo del rango). No lo altera history/sort.
-    const built = AccountLedgerBuilder.build(inRange, openingBalance);
+    const built = AccountLedgerBuilder.build(data.movements, openingBalance);
 
     const closingBalance =
       built.length > 0 ? built[built.length - 1].runningBalance : openingBalance;

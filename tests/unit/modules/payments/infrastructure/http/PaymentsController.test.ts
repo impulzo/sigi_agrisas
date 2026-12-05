@@ -631,29 +631,6 @@ describe("PaymentsController — history (GET /payments/history)", () => {
     expect(flat).toContain("Total registros");
   });
 
-  it("returns 409 ReportTooLarge when xlsx mode exceeds limit", async () => {
-    const repo = new InMemoryPaymentRepository();
-    const mockRepo = {
-      ...repo,
-      findHistory: jest.fn().mockResolvedValue({
-        items: [],
-        total: 10001,
-        totalAmountCompleted: 0,
-        totalAmountCancelled: 0,
-        completedCount: 10001,
-        cancelledCount: 0,
-      }),
-    } as unknown as InMemoryPaymentRepository;
-
-    const controller = buildController({ bypass: true, repo: mockRepo });
-    const res = await controller.history(
-      getReq("/payments/history?format=xlsx", { "x-user-branch-id": "" })
-    );
-    expect(res.status).toBe(409);
-    const body = await res.json();
-    expect(body.error).toBe("ReportTooLarge");
-  });
-
   it("returns 403 when user lacks payments:report_read", async () => {
     const res = await buildController({ bypass: false }).history(
       getReq("/payments/history", { "x-user-branch-id": "" })
@@ -661,28 +638,49 @@ describe("PaymentsController — history (GET /payments/history)", () => {
     expect(res.status).toBe(403);
   });
 
-  it("returns 409 ReportTooLarge when PDF mode exceeds limit", async () => {
+  const historyWithTotal = async (format: "pdf" | "xlsx", total: number) => {
     const repo = new InMemoryPaymentRepository();
     const mockRepo = {
       ...repo,
       findHistory: jest.fn().mockResolvedValue({
         items: [],
-        total: 10001,
+        total,
         totalAmountCompleted: 0,
         totalAmountCancelled: 0,
-        completedCount: 10001,
+        completedCount: total,
         cancelledCount: 0,
       }),
     } as unknown as InMemoryPaymentRepository;
-
     const controller = buildController({ bypass: true, repo: mockRepo });
-    const res = await controller.history(
-      getReq("/payments/history?format=pdf", { "x-user-branch-id": "" })
-    );
+    return controller.history(getReq(`/payments/history?format=${format}`, { "x-user-branch-id": "" }));
+  };
+
+  it("returns 409 ReportTooLarge when PDF exceeds the PDF limit, suggesting xlsx", async () => {
+    const res = await historyWithTotal("pdf", 2001);
     expect(res.status).toBe(409);
-    const body = await res.json();
-    expect(body.error).toBe("ReportTooLarge");
-    expect(body.limit).toBe(10000);
+    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 2000, format: "pdf", suggestion: "xlsx" });
+  });
+
+  it("returns 409 ReportTooLarge for PDF above 10000 without suggestion", async () => {
+    const res = await historyWithTotal("pdf", 10001);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 2000, format: "pdf" });
+  });
+
+  it("allows PDF exactly at the PDF limit", async () => {
+    const res = await historyWithTotal("pdf", 2000);
+    expect(res.status).toBe(200);
+  });
+
+  it("keeps xlsx allowed above the PDF limit", async () => {
+    const res = await historyWithTotal("xlsx", 2001);
+    expect(res.status).toBe(200);
+  });
+
+  it("returns 409 ReportTooLarge when xlsx exceeds 10000, without suggestion", async () => {
+    const res = await historyWithTotal("xlsx", 10001);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "ReportTooLarge", limit: 10000, format: "xlsx" });
   });
 
   it("returns 400 on invalid format param", async () => {

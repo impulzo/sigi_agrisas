@@ -40,8 +40,17 @@ export interface AccountLedgerData {
   };
   /** Serie + folio del último comprobante emitido; `null` si el cliente no tiene ventas. */
   lastInvoice: { serie: string; folioNumber: number } | null;
-  /** Todos los movimientos del cliente (branch-scoped), sin filtrar por rango. */
+  /**
+   * Movimientos del cliente dentro del rango [from, to] (branch-scoped).
+   * Pre-filtrados por el repositorio; no incluyen movimientos anteriores a `from`.
+   */
   movements: RawAccountMovement[];
+  /**
+   * Saldo inicial al comienzo del rango.
+   * Cuando `from` está presente: `initialBalance + Σcargos_crédito_previos − Σabonos_previos`.
+   * Cuando `from` está ausente: `initialBalance` del cliente.
+   */
+  openingBalance: number;
 }
 
 /** Datos crudos del recibo de un anticipo/abono. */

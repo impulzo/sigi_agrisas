@@ -28,10 +28,9 @@ export function InventoryPage() {
   const [tab, setTab] = useState<Tab>("department");
   const [departmentId, setDepartmentId] = useState("");
   const [branchId, setBranchId] = useState("");
-  const [toastError, setToastError] = useState<string | null>(null);
 
   const shouldFetch = tab === "global" || Boolean(departmentId);
-  const { report, isLoading, error, isExportingPdf, isExportingXlsx, exportPdf, exportXlsx } =
+  const { report, isLoading, error, exportError, isExportingPdf, isExportingXlsx, exportPdf, exportXlsx } =
     useInventoryReport({
       departmentId: tab === "department" ? departmentId || undefined : undefined,
       branchId: branchId || undefined,
@@ -39,12 +38,7 @@ export function InventoryPage() {
     });
 
   async function handleExport(fn: () => Promise<void>) {
-    setToastError(null);
-    try {
-      await fn();
-    } catch (err) {
-      if (err instanceof Error) setToastError(err.message);
-    }
+    await fn();
   }
 
   if (canRead === "loading") {
@@ -133,12 +127,12 @@ export function InventoryPage() {
           <InventoryPriceStockTable departments={report.departments} totals={report.totals} />
         )}
 
-        {toastError && (
+        {exportError && (
           <div
             role="alert"
             className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-error-container text-on-error-container px-5 py-3 rounded-full text-body-sm shadow-lg z-50"
           >
-            {toastError}
+            {exportError.message}
           </div>
         )}
       </div>

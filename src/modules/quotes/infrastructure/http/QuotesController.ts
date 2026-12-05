@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import React from "react";
-import { renderToBuffer } from "@react-pdf/renderer";
 import { parseListQuery } from "@/shared/infrastructure/http/parseListQuery";
 import { GetTicketSettingsUseCase } from "@/modules/settings/application/use-cases/GetTicketSettingsUseCase";
 import { toPdfIssuer } from "@/shared/infrastructure/pdf/pdfIssuer";
-import { QuotePdf } from "../pdf/QuotePdf";
 import { ListQuotesUseCase } from "../../application/use-cases/ListQuotesUseCase";
 import { GetQuoteUseCase } from "../../application/use-cases/GetQuoteUseCase";
 import { CreateQuoteUseCase } from "../../application/use-cases/CreateQuoteUseCase";
@@ -175,6 +173,8 @@ export class QuotesController {
 
       if (formatParsed.data === "pdf") {
         const issuer = toPdfIssuer(await this.getTicketSettingsUseCase.execute());
+        const { renderToBuffer } = await import("@react-pdf/renderer");
+        const { QuotePdf } = await import("../pdf/QuotePdf");
         const pdfBuffer = await renderToBuffer(React.createElement(QuotePdf, { data: dto, issuer }) as never);
         return new NextResponse(pdfBuffer as unknown as BodyInit, {
           status: 200,

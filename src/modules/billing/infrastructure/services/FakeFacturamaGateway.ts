@@ -1,6 +1,5 @@
 import { randomUUID } from "crypto";
 import { createElement } from "react";
-import { renderToBuffer } from "@react-pdf/renderer";
 import {
   FacturamaGateway,
   FacturamaStampInput,
@@ -11,7 +10,7 @@ import {
   FacturamaCsdStatus,
   FacturamaInvoiceSnapshot,
 } from "../../application/ports/FacturamaGateway";
-import { InvoiceDocumentPdf, InvoiceDocumentPdfData } from "../pdf/InvoiceDocumentPdf";
+import type { InvoiceDocumentPdfData } from "../pdf/InvoiceDocumentPdf";
 import { GetTicketSettingsUseCase } from "@/modules/settings/application/use-cases/GetTicketSettingsUseCase";
 import { getEmitterFiscalSettings } from "@/shared/infrastructure/emitter/emitterFiscalSettingsStore";
 import { resolveSatDescription, SatCodeSearchUseCase } from "../../application/services/resolveSatDescription";
@@ -283,6 +282,8 @@ export class FakeFacturamaGateway implements FacturamaGateway {
         satProductCodeLabel: line.satProductCode ? satProductCodeLabelByCode.get(line.satProductCode) ?? line.satProductCodeLabel ?? null : null,
       })),
     };
+    const { renderToBuffer } = await import("@react-pdf/renderer");
+    const { InvoiceDocumentPdf } = await import("../pdf/InvoiceDocumentPdf");
     const buffer = await renderToBuffer(
       createElement(InvoiceDocumentPdf, { data, watermark: MOCK_WATERMARK, folioLabel: uuid }) as never
     );

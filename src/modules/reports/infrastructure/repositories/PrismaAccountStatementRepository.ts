@@ -132,10 +132,33 @@ export class PrismaAccountStatementRepository implements AccountStatementReposit
     if (!customer) return null;
 
     const branchWhere = filters.branchId ? { branchId: filters.branchId } : {};
+    const dateWhere = dateRangeWhere(filters.from, filters.to);
 
-    const [sales, payments, lastSale] = await Promise.all([
+    // Pre-range aggregation: when `from` is set, compute opening balance via SQL
+    // instead of loading all prior movements into memory.
+    const openingBalancePromise: Promise<number> = filters.from
+      ? (() => {
+          const beforeWhere = { customerId, ...branchWhere, createdAt: { lt: filters.from! } };
+          return Promise.all([
+            this.prisma.sale.aggregate({
+              _sum: { total: true },
+              where: { ...beforeWhere, paymentMethod: { isCredit: true }, status: { not: "cancelled" } },
+            }),
+            this.prisma.customerPayment.aggregate({
+              _sum: { amount: true },
+              where: { ...beforeWhere, status: "completed" },
+            }),
+          ]).then(([debitResult, creditResult]) => {
+            const debitBeforeFrom = Number(debitResult._sum.total ?? 0);
+            const creditBeforeFrom = Number(creditResult._sum.amount ?? 0);
+            return Number(customer.initialBalance) + debitBeforeFrom - creditBeforeFrom;
+          });
+        })()
+      : Promise.resolve(Number(customer.initialBalance));
+
+    const [sales, payments, lastSale, openingBalance] = await Promise.all([
       this.prisma.sale.findMany({
-        where: { customerId, ...branchWhere },
+        where: { customerId, ...branchWhere, ...dateWhere },
         select: {
           id: true,
           total: true,
@@ -150,7 +173,7 @@ export class PrismaAccountStatementRepository implements AccountStatementReposit
         },
       }),
       this.prisma.customerPayment.findMany({
-        where: { customerId, ...branchWhere },
+        where: { customerId, ...branchWhere, ...dateWhere },
         select: {
           id: true,
           saleId: true,
@@ -170,6 +193,7 @@ export class PrismaAccountStatementRepository implements AccountStatementReposit
         orderBy: [{ createdAt: "desc" }, { folioNumber: "desc" }],
         select: { folioCode: true, folioNumber: true },
       }),
+      openingBalancePromise,
     ]);
 
     const movements: RawAccountMovement[] = [
@@ -221,6 +245,7 @@ export class PrismaAccountStatementRepository implements AccountStatementReposit
         ? { serie: lastSale.folioCode, folioNumber: lastSale.folioNumber }
         : null,
       movements,
+      openingBalance,
     };
   }
 

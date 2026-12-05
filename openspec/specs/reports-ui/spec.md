@@ -269,13 +269,15 @@ La ruta `/reports/sales-by-product` SHALL renderizar filtros de sucursal (visibl
 
 #### Scenario: Reporte demasiado grande para exportar
 - **WHEN** el usuario exporta PDF o Excel y el backend responde `409 ReportTooLarge`
-- **THEN** la UI muestra un mensaje legible pidiendo aplicar más filtros, sin descargar archivo
+- **THEN** la UI muestra un mensaje legible con el `limit` recibido (sin número fijo) pidiendo aplicar más filtros, sin descargar archivo
+
+#### Scenario: Reporte demasiado grande para PDF sugiere Excel
+- **WHEN** el usuario exporta PDF y el backend responde `409 ReportTooLarge` con `"suggestion":"xlsx"`
+- **THEN** la UI indica el `limit` y sugiere descargar en Excel o aplicar más filtros, sin descargar archivo
 
 #### Scenario: Periodo sin ventas
 - **WHEN** el periodo no tiene ventas
 - **THEN** se muestra un estado vacío en lugar de la tabla
-
----
 
 ### Requirement: Inventory by department view
 
@@ -405,3 +407,14 @@ The shared `CustomerFilterCombobox` component (used by the sales-by-product repo
 - **WHEN** the user types a search query (one or more characters) into the customer filter combobox
 - **THEN** the results shown are exclusively the matches returned by the customer search — "Todos los clientes" does not appear interleaved among search results
 
+### Requirement: Errores de exportación visibles en los reportes con hook que no relanza
+
+Las páginas de corte de ventas (`/reports/sales-cut`), reporte de inventario (`/reports/inventory`) y cobranza global (`/reports/collections`) SHALL mostrar al usuario, como texto plano en un elemento con `role="alert"`, el mensaje de cualquier error ocurrido al descargar el PDF o el Excel, a partir del estado `exportError` de su hook. El sistema MUST limpiar el mensaje al iniciar un nuevo intento de exportación y MUST NOT renderizar ningún `role="alert"` cuando no hay error.
+
+#### Scenario: Falla la exportación y se muestra el mensaje
+- **WHEN** el usuario exporta PDF o Excel y el hook reporta un `exportError`
+- **THEN** se muestra un `role="alert"` con `exportError.message` y no se descarga ningún archivo
+
+#### Scenario: Sin error no hay alerta
+- **WHEN** no ha ocurrido ningún error de exportación
+- **THEN** no se renderiza ningún elemento con `role="alert"`

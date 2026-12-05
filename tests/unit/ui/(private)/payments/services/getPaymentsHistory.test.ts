@@ -50,7 +50,7 @@ describe("getPaymentsHistory", () => {
   });
 
   it("throws ReportTooLargeError on 409", async () => {
-    const fetchFn = mockJsonFetch(409, { error: "ReportTooLarge" });
+    const fetchFn = mockJsonFetch(409, { error: "ReportTooLarge", limit: 10000, format: "xlsx" });
     await expect(getPaymentsHistory({}, fetchFn)).rejects.toThrow(/10,000 registros/);
   });
 });
@@ -66,8 +66,17 @@ describe("downloadPaymentsHistoryPdf", () => {
   });
 
   it("throws ReportTooLargeError on 409", async () => {
-    const fetchFn = mockBlobFetch(409, undefined, { error: "ReportTooLarge" });
+    const fetchFn = mockBlobFetch(409, undefined, { error: "ReportTooLarge", limit: 10000, format: "pdf" });
     await expect(downloadPaymentsHistoryPdf({}, fetchFn)).rejects.toThrow(/10,000 registros/);
+  });
+
+  it("propaga limit real y sugerencia de Excel en el 409 de PDF", async () => {
+    const fetchFn = mockBlobFetch(409, undefined, { error: "ReportTooLarge", limit: 2000, format: "pdf", suggestion: "xlsx" });
+    const err = await downloadPaymentsHistoryPdf({}, fetchFn).catch((e) => e);
+    expect(err.name).toBe("ReportTooLargeError");
+    expect(err.limit).toBe(2000);
+    expect(err.suggestion).toBe("xlsx");
+    expect(err.message).toBe("El conjunto de datos supera 2,000 registros para PDF. Descarga en Excel o aplica más filtros.");
   });
 });
 
@@ -81,7 +90,7 @@ describe("downloadPaymentsHistoryXlsx", () => {
   });
 
   it("throws ReportTooLargeError on 409", async () => {
-    const fetchFn = mockBlobFetch(409, undefined, { error: "ReportTooLarge" });
+    const fetchFn = mockBlobFetch(409, undefined, { error: "ReportTooLarge", limit: 10000, format: "xlsx" });
     await expect(downloadPaymentsHistoryXlsx({}, fetchFn)).rejects.toThrow(/10,000 registros/);
   });
 });

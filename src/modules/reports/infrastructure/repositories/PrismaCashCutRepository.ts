@@ -29,7 +29,19 @@ export class PrismaCashCutRepository implements CashCutRepository {
 
     const payments = await this.prisma.customerPayment.findMany({
       where,
-      include: { sale: true, customer: true, paymentMethod: true },
+      select: {
+        id: true,
+        saleId: true,
+        customerId: true,
+        folioCode: true,
+        amount: true,
+        paymentMethodId: true,
+        notes: true,
+        createdAt: true,
+        sale: { select: { folioCode: true, createdAt: true, taxTotal: true, subtotal: true, total: true } },
+        customer: { select: { code: true, name: true } },
+        paymentMethod: { select: { code: true, name: true } },
+      },
       orderBy: { createdAt: "asc" },
     });
 

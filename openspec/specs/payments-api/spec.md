@@ -309,7 +309,7 @@ Query params (todos opcionales excepto `format`):
 
 El `JOIN sales` interno usado para resolver `saleFolioCode`/`saleTotal`/`salePaidAmount`/`salePaymentStatus` SHALL ser un `LEFT JOIN` (antes `INNER JOIN`) para incluir abonos a saldo general en el historial; esos campos vienen `null` para esas filas.
 
-Para `format=pdf` o `format=xlsx`: sin paginación, límite duro 10,000 filas compartido entre ambos formatos. Si excede → HTTP 409 `{"error":"ReportTooLarge","limit":10000}`.
+Para `format=pdf` o `format=xlsx`: sin paginación. El tope de filas SHALL ser por formato y provenir de la capability `report-export-limits`: `format=pdf` usa `PDF_ROW_LIMIT` (default 2 000) y `format=xlsx` usa `XLSX_ROW_LIMIT` (10 000). Si excede el tope de su formato → HTTP 409 `{"error":"ReportTooLarge","limit":<tope del formato>,"format":"pdf|xlsx"}`; en `format=pdf` el cuerpo SHALL incluir además `"suggestion":"xlsx"` cuando el dataset no supera `XLSX_ROW_LIMIT`.
 
 Para `format=pdf`: el PDF SHALL generarse con `@react-pdf/renderer`, devuelto con `Content-Type: application/pdf` y `Content-Disposition: attachment; filename="payments-history-YYYY-MM-DD.pdf"` (fecha del `generatedAt` UTC). El contenido SHALL agrupar visualmente las filas por ticket (`saleId`): un bloque de encabezado por ticket (folio de venta, cliente, Monto total, Saldo) seguido de las filas de sus abonos, antes de la sección de totales globales. **Los abonos a saldo general (`saleId=null`) SHALL agruparse en una sección separada con encabezado literal "Abonos a saldo general (sin ticket)"**, nunca colapsados entre sí bajo una key `null` compartida ni mezclados con los grupos por ticket. El encabezado del PDF SHALL incluir el logo del negocio (tamaño reducido, junto al título), la razón social (si está configurada), la dirección y el RFC del negocio, resueltos vía `toPdfIssuer` desde `TicketSettings` — mismo mecanismo de resolución y fallback que el logo (`public/logo.png` cuando no está configurado). Cuando dirección o RFC sean `null`, el encabezado SHALL omitir esa línea sin renderizar texto vacío. Los colores de tabla (encabezado, bordes, texto mutado) SHALL provenir de la paleta de marca compartida (`pdfTheme`), no de valores hex arbitrarios específicos de este módulo.
 
@@ -372,6 +372,14 @@ Para `format=xlsx`: el archivo SHALL generarse como workbook `.xlsx`, devuelto c
 #### Scenario: Historial incluye abonos a saldo general en sección separada
 - **WHEN** el historial filtrado incluye 2 abonos por venta (tickets distintos) y 1 abono a saldo general
 - **THEN** el PDF/XLSX muestra 2 grupos por ticket y 1 sección adicional "Abonos a saldo general (sin ticket)" con esa fila, nunca mezclados
+
+#### Scenario: PDF excede el tope PDF pero cabe en XLSX
+- **WHEN** el conjunto de abonos filtrado supera `PDF_ROW_LIMIT` (default 2 000) sin superar 10 000 y `format=pdf`
+- **THEN** responde `409 {"error":"ReportTooLarge","limit":<PDF_ROW_LIMIT>,"format":"pdf","suggestion":"xlsx"}` sin invocar `renderToBuffer`
+
+#### Scenario: XLSX del mismo dataset sigue permitido
+- **WHEN** el conjunto de abonos filtrado supera `PDF_ROW_LIMIT` sin superar 10 000 y `format=xlsx`
+- **THEN** responde `200` con el archivo xlsx adjunto
 
 ### Requirement: Branch scoping for payments
 

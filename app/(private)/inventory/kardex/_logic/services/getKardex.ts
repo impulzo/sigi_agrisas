@@ -1,4 +1,5 @@
 import { authFetch, NetworkError } from "../../../../../_lib/authFetch";
+import { ReportTooLargeError, type ReportTooLargeBody } from "../../../../../_lib/reportTooLarge";
 import type { KardexReportDto } from "../types/api";
 import type { KardexFilters } from "../types/domain";
 
@@ -33,11 +34,9 @@ export async function getKardex(
   }
 
   if (res.status === 409) {
-    const data = (await res.json()) as { error: string };
+    const data = (await res.json()) as ReportTooLargeBody;
     if (data.error === "ReportTooLarge") {
-      const e = new Error("El rango seleccionado supera 10,000 movimientos. Acota las fechas.");
-      e.name = "ReportTooLargeError";
-      throw e;
+      throw new ReportTooLargeError(data);
     }
   }
 

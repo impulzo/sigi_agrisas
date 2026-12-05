@@ -6,8 +6,6 @@ import {
   SalesByProductDetailRowDto,
 } from "../dto/SalesByProductReportResponseDto";
 
-const EXPORT_ROW_LIMIT = 10_000;
-
 export interface GetSalesByProductReportRequest {
   branchId: string | null;
   departmentId: string | null;
@@ -16,13 +14,14 @@ export interface GetSalesByProductReportRequest {
   to: Date;
   page: number;
   pageSize: number;
-  forExport: boolean;
+  exportRowLimit?: number;
   generatedBy: { userId: string; email: string };
 }
 
 export interface GetSalesByProductReportResult {
   dto: SalesByProductReportResponseDto;
   tooLarge: boolean;
+  total: number;
 }
 
 function toDateStr(d: Date): string {
@@ -56,11 +55,11 @@ export class GetSalesByProductReportUseCase {
       to: req.to,
     };
 
-    const page = req.forExport
-      ? await this.repo.getPage(filters, 1, EXPORT_ROW_LIMIT + 1)
+    const page = req.exportRowLimit !== undefined
+      ? await this.repo.getPage(filters, 1, req.exportRowLimit + 1)
       : await this.repo.getPage(filters, req.page, req.pageSize);
 
-    const tooLarge = req.forExport && page.rowsTotal > EXPORT_ROW_LIMIT;
+    const tooLarge = req.exportRowLimit !== undefined && page.rowsTotal > req.exportRowLimit;
 
     const dto: SalesByProductReportResponseDto = {
       generatedAt: new Date().toISOString(),
@@ -82,6 +81,6 @@ export class GetSalesByProductReportUseCase {
       rowsTotal: page.rowsTotal,
     };
 
-    return { dto, tooLarge };
+    return { dto, tooLarge, total: page.rowsTotal };
   }
 }

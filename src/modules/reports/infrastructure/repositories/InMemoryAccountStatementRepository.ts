@@ -106,16 +106,35 @@ export class InMemoryAccountStatementRepository implements AccountStatementRepos
     const customer = this.customers.find((c) => c.id === customerId);
     if (!customer) return null;
 
-    const mine = this.movements
+    const allMine = this.movements
       .filter((m) => m.customerId === customerId)
       .filter((m) => !filters.branchId || m.branchId === filters.branchId);
 
-    const movements: RawAccountMovement[] = mine.map(
+    // Compute openingBalance from pre-range movements (mirrors Prisma SQL aggregation).
+    const initialBalance = customer.initialBalance ?? 0;
+    let openingBalance: number;
+    if (filters.from) {
+      const before = allMine.filter((m) => m.date < filters.from!);
+      const debitBeforeFrom = before
+        .filter((m) => m.kind === "sale" && m.isCredit && m.status !== "cancelled")
+        .reduce((sum, m) => sum + m.amount, 0);
+      const creditBeforeFrom = before
+        .filter((m) => m.kind === "payment" && m.status === "completed")
+        .reduce((sum, m) => sum + m.amount, 0);
+      openingBalance = initialBalance + debitBeforeFrom - creditBeforeFrom;
+    } else {
+      openingBalance = initialBalance;
+    }
+
+    // Apply date range filter — mirrors Prisma dateRangeWhere applied to findMany.
+    const inRangeMine = allMine.filter((m) => inRange(m.date, filters.from, filters.to));
+
+    const movements: RawAccountMovement[] = inRangeMine.map(
       ({ customerId: _omit, ...rest }) => rest
     );
 
-    // Última factura: venta más reciente por fecha (branch-scoped).
-    const sales = mine
+    // Última factura: venta más reciente por fecha (branch-scoped, sin filtro de rango).
+    const sales = allMine
       .filter((m) => m.kind === "sale")
       .sort((a, b) => b.date.getTime() - a.date.getTime());
     const lastInvoice =
@@ -129,12 +148,13 @@ export class InMemoryAccountStatementRepository implements AccountStatementRepos
         code: customer.code,
         name: customer.name,
         currentBalance: customer.currentBalance,
-        initialBalance: customer.initialBalance ?? 0,
+        initialBalance,
         creditLimit: customer.creditLimit,
         address: customer.address ?? null,
       },
       lastInvoice,
       movements,
+      openingBalance,
     };
   }
 

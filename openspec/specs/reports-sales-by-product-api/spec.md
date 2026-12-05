@@ -49,13 +49,19 @@ El sistema SHALL exponer `GET /api/v1/admin/reports/sales-by-product` que devuel
 ---
 
 ### Requirement: Sales-by-product export row limit
-El endpoint SHALL aceptar `?format=pdf` o `?format=xlsx` para exportar, ignorando `?page`/`?pageSize` de la request y trayendo hasta el límite de export (mismo umbral que `payments/history`/`purchases`, 10 000 filas). Un dataset que exceda ese límite con `format=pdf` o `format=xlsx` SHALL responder `409 {"error":"ReportTooLarge","limit":10000}`.
+El endpoint SHALL aceptar `?format=pdf` o `?format=xlsx` para exportar, ignorando `?page`/`?pageSize` de la request y trayendo hasta el tope de export de su formato (capability `report-export-limits`: `PDF_ROW_LIMIT` para `pdf`, 10 000 para `xlsx`; mismo umbral que `payments/history`/`purchases`). Un dataset que exceda el tope de su formato SHALL responder `409 {"error":"ReportTooLarge","limit":<tope del formato>,"format":"pdf|xlsx"}` (con `"suggestion":"xlsx"` en pdf cuando el dataset no supera 10 000).
 
 #### Scenario: Reporte demasiado grande
 - **WHEN** el filtro devuelve más de 10 000 combinaciones Departamento+Producto+Cliente y `format=pdf` o `format=xlsx`
-- **THEN** responde `409 {"error":"ReportTooLarge","limit":10000}`
+- **THEN** responde `409 {"error":"ReportTooLarge","limit":<tope del formato>,"format":"pdf|xlsx"}`
 
----
+#### Scenario: PDF excede el tope PDF pero cabe en XLSX
+- **WHEN** el filtro devuelve combinaciones Departamento+Producto+Cliente que supera `PDF_ROW_LIMIT` (default 2 000) sin superar 10 000 y `format=pdf`
+- **THEN** responde `409 {"error":"ReportTooLarge","limit":<PDF_ROW_LIMIT>,"format":"pdf","suggestion":"xlsx"}` sin invocar `renderToBuffer`
+
+#### Scenario: XLSX del mismo dataset sigue permitido
+- **WHEN** el filtro devuelve combinaciones Departamento+Producto+Cliente que supera `PDF_ROW_LIMIT` sin superar 10 000 y `format=xlsx`
+- **THEN** responde `200` con el archivo xlsx adjunto
 
 ### Requirement: Sales-by-product report PDF and Excel artifacts
 El endpoint SHALL aceptar `?format=json` (default), `?format=pdf` o `?format=xlsx`. Con `pdf`, SHALL responder `200 application/pdf` generado con `@react-pdf/renderer`, incluyendo encabezado (periodo, filtros, `generatedBy`), `totals` y la tabla de detalle. Con `xlsx`, SHALL responder `200 application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` (`xlsx`/SheetJS) con una única hoja "Detalle" (Departamento/Producto/Cliente/Cantidad/Monto) más totales. Ambos formatos SHALL responder con `Content-Disposition: attachment`. Un `format` distinto de `json`/`pdf`/`xlsx` SHALL responder `400 {"error":"Invalid format. Allowed: json, pdf, xlsx"}`.

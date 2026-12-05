@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { renderToBuffer } from "@react-pdf/renderer";
 import { GetTicketSettingsUseCase } from "@/modules/settings/application/use-cases/GetTicketSettingsUseCase";
 import { toPdfIssuer } from "@/shared/infrastructure/pdf/pdfIssuer";
 import React from "react";
@@ -15,7 +14,6 @@ import { ListPaymentsBySaleUseCase } from "../../application/use-cases/ListPayme
 import { GetPaymentHistoryReportUseCase } from "../../application/use-cases/GetPaymentHistoryReportUseCase";
 import { toPaymentDto, toPaymentDetailDto, toPaymentHistoryRowDto } from "../../application/mappers/toPaymentDto";
 import { PaymentHistoryReportDto, PaymentHistoryRowDto } from "../../application/dto/PaymentDto";
-import { buildPaymentsHistoryWorkbook } from "../xlsx/buildPaymentsHistoryWorkbook";
 import { PaymentNotFoundError } from "../../domain/errors/PaymentNotFoundError";
 import { PaymentAlreadyCancelledError } from "../../domain/errors/PaymentAlreadyCancelledError";
 import { PaymentExceedsDueAmountError } from "../../domain/errors/PaymentExceedsDueAmountError";
@@ -24,7 +22,7 @@ import { PaymentExceedsAccountDebtError } from "../../domain/errors/PaymentExcee
 import { PaymentItemsAmountMismatchError } from "../../domain/errors/PaymentItemsAmountMismatchError";
 import { SaleItemNotFoundError } from "../../domain/errors/SaleItemNotFoundError";
 import { SaleNotPayableError } from "../../domain/errors/SaleNotPayableError";
-import { PaymentHistoryPdf } from "../pdf/PaymentHistoryPdf";
+import { exportRowLimit, reportTooLargeResponse } from "@/shared/infrastructure/http/exportLimits";
 import {
   requirePermission,
 } from "@/modules/rbac/infrastructure/http/requirePermission";
@@ -524,7 +522,8 @@ export class PaymentsController {
 
     const userId = req.headers.get("x-user-id") ?? "";
     const userEmail = req.headers.get("x-user-email") ?? "";
-    const isExport = parsed.data.format === "pdf" || parsed.data.format === "xlsx";
+    const exportFormat = parsed.data.format === "pdf" || parsed.data.format === "xlsx" ? parsed.data.format : undefined;
+    const isExport = exportFormat !== undefined;
 
     const result = await this.historyUseCase.execute({
       filters: {
@@ -540,12 +539,12 @@ export class PaymentsController {
       },
       page: parsed.data.page,
       pageSize: parsed.data.pageSize,
-      forPdf: isExport,
+      exportRowLimit: exportFormat ? exportRowLimit(exportFormat) : undefined,
     });
 
-    if (isExport) {
+    if (exportFormat) {
       if (result.tooLarge) {
-        return NextResponse.json({ error: "ReportTooLarge", limit: 10000 }, { status: 409 });
+        return reportTooLargeResponse(exportFormat, result.total);
       }
 
       const generatedAt = new Date().toISOString();
@@ -581,6 +580,7 @@ export class PaymentsController {
       const dateStr = generatedAt.substring(0, 10);
 
       if (parsed.data.format === "xlsx") {
+        const { buildPaymentsHistoryWorkbook } = await import("../xlsx/buildPaymentsHistoryWorkbook");
         const workbookBuffer = buildPaymentsHistoryWorkbook(dto);
         return new NextResponse(workbookBuffer as unknown as BodyInit, {
           status: 200,
@@ -593,6 +593,8 @@ export class PaymentsController {
 
       const settings = await this.getTicketSettingsUseCase.execute();
       const issuer = toPdfIssuer(settings);
+      const { renderToBuffer } = await import("@react-pdf/renderer");
+      const { PaymentHistoryPdf } = await import("../pdf/PaymentHistoryPdf");
       const pdfBuffer = await renderToBuffer(React.createElement(PaymentHistoryPdf, { data: dto, issuer }) as never);
 
       return new NextResponse(pdfBuffer as unknown as BodyInit, {

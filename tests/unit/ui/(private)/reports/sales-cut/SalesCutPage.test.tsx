@@ -102,4 +102,23 @@ describe("SalesCutPage — desgloses por departamento y producto", () => {
 
     expect(screen.getByText("− Gastos")).toBeInTheDocument();
   });
+
+  function emptyHook(overrides: Partial<ReturnType<typeof useSalesCut>> = {}) {
+    return {
+      report: null, isLoading: false, error: null, isExporting: false, isExportingXlsx: false,
+      exportError: null, refresh: jest.fn(), exportPdf: jest.fn(), exportXlsx: jest.fn(), ...overrides,
+    } as ReturnType<typeof useSalesCut>;
+  }
+
+  it("muestra el toast con exportError del hook (regresión: antes se perdía en silencio)", () => {
+    mockUseSalesCut.mockReturnValue(emptyHook({ exportError: new Error("Falló la exportación") }));
+    render(<SalesCutPage />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Falló la exportación");
+  });
+
+  it("no muestra toast cuando no hay error de exportación", () => {
+    mockUseSalesCut.mockReturnValue(emptyHook());
+    render(<SalesCutPage />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
