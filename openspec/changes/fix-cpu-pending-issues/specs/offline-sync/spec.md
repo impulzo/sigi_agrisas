@@ -27,6 +27,14 @@ The system SHALL cache active products, prices, dosifications, payment methods, 
 - **WHEN** the pricing response contains prices or dosifications of a product that is not in the pulled active catalog
 - **THEN** those rows are not written to the cache
 
+#### Scenario: Each refresh replaces cached prices and dosifications
+- **WHEN** a refresh succeeds and a previously cached price or dosification is no longer returned
+- **THEN** that row is removed from the cache
+
+#### Scenario: Inactive dosifications are never offered
+- **WHEN** the POS lists a product's dosifications, online or from the cache
+- **THEN** only dosifications with `isActive: true` are offered
+
 #### Scenario: Simultaneous triggers share one refresh
 - **WHEN** a second refresh is triggered while one is still running
 - **THEN** no additional requests are issued and both callers receive the same result

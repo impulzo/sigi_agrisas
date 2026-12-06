@@ -127,6 +127,8 @@ async function pullAndStoreCatalog(ownerBranchId: string): Promise<void> {
   await pricesTx.done;
 
   const dosTx = db.transaction("catalogDosifications", "readwrite");
+  // Mismo reemplazo completo que los precios.
+  await dosTx.store.clear();
   for (const d of dosifications) await dosTx.store.put({ ...d, ownerBranchId });
   await dosTx.done;
 
