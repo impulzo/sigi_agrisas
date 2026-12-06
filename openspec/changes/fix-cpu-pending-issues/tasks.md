@@ -22,7 +22,8 @@
 ## 5. Verificación y entrega
 
 - [x] 5.1 Node 24: `npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`
-- [x] 5.2 Playwright local (dev/test): 11 peticiones para 515 productos; salida igual a la de los endpoints por producto (120 productos, 0 diferencias); precios visibles offline. Dosificaciones sin datos en dev: cubiertas sólo por tests
+- [x] 5.2 Playwright local (dev/test): 11 peticiones para 515 productos; salida igual a la de los endpoints por producto (120 productos, 0 diferencias); precios visibles offline. Dosificaciones: verificadas después con una de prueba (ver 5.5)
 - [x] 5.3 Actualizar `docs/INFORME_CPU.md` §10 con línea base de producción
 - [x] 5.4 `opsx:verify`
-- [ ] 5.5 Push y `gh pr create --base develop` (sin merge)
+- [x] 5.5 Correcciones de `opsx:verify`: test del 403 en la ruta, reemplazo completo de dosificaciones en caché, filtro de inactivas en `getProductDosifications`, endpoint documentado en `CLAUDE.md`. Playwright (dev/test): dosificación real igual en ambos endpoints, visible offline y oculta tras darla de baja
+- [ ] 5.6 Push y `gh pr create --base develop` (sin merge)

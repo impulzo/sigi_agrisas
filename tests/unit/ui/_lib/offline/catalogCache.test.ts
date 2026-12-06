@@ -243,6 +243,31 @@ describe("catalogCache — pricing en una sola petición", () => {
   });
 });
 
+describe("catalogCache — dosificaciones reemplazadas en cada sync", () => {
+  it("una dosificación que el server ya no devuelve desaparece de la caché", async () => {
+    mockCatalogEndpoints();
+    const ok = mockAuthFetch.getMockImplementation()!;
+    const pricingWith = (id: string) =>
+      mockAuthFetch.mockImplementation(async (input: string, init?: RequestInit) =>
+        String(input).includes("/catalog-pricing")
+          ? jsonResponse({
+              prices: [],
+              dosifications: [
+                { id, productId: "p1", name: id, numParts: 2, isActive: true, computedUnitPrice: 1, requiresDefaultPrice: false },
+              ],
+            })
+          : ok(input, init)
+      );
+
+    pricingWith("d-vieja");
+    await refreshCatalogCache("b1");
+    pricingWith("d-nueva");
+    await refreshCatalogCache("b1");
+
+    expect((await getProductDosificationsFromCache("p1")).map((d) => d.id)).toEqual(["d-nueva"]);
+  });
+});
+
 describe("catalogCache — búsqueda offline con filtro", () => {
   it("filtra por código o nombre, sin distinguir mayúsculas", async () => {
     mockCatalogEndpoints();
