@@ -1,4 +1,5 @@
 import { authFetch, NetworkError } from "../../../../../_lib/authFetch";
+import { ReportTooLargeError, type ReportTooLargeBody } from "../../../../../_lib/reportTooLarge";
 import type { PurchasesReportDto, ProviderPaymentsReportDto } from "../types/api";
 import type { PurchasesReportFilters, ProviderPaymentsReportFilters } from "../types/domain";
 
@@ -62,6 +63,10 @@ async function downloadFormat(
     res = await fetchImpl(`${base}?${params.toString()}`);
   } catch {
     throw new NetworkError();
+  }
+  if (res.status === 409) {
+    const data = (await res.json()) as ReportTooLargeBody;
+    if (data.error === "ReportTooLarge") throw new ReportTooLargeError(data);
   }
   if (!res.ok) throw new NetworkError();
   return res.blob();

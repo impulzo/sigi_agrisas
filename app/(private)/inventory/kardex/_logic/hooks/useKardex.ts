@@ -24,6 +24,7 @@ export function useKardex() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState<Error | null>(null);
   const [isRebuilding, setIsRebuilding] = useState(false);
   const [rebuildError, setRebuildError] = useState<Error | null>(null);
   const [rebuildResult, setRebuildResult] = useState<{ previousQuantity: number; newQuantity: number } | null>(null);
@@ -33,6 +34,7 @@ export function useKardex() {
     lastFiltersRef.current = filters;
     setIsLoading(true);
     setError(null);
+    setExportError(null);
     try {
       const data = await getKardex(filters);
       setReport(data);
@@ -48,9 +50,12 @@ export function useKardex() {
     const filters = lastFiltersRef.current;
     if (!filters || !report) return;
     setIsExporting(true);
+    setExportError(null);
     try {
       const blob = await downloadKardexXlsx(filters);
       triggerDownload(blob, `kardex-${report.product.code}-${filters.from}_${filters.to}.xlsx`);
+    } catch (err) {
+      setExportError(err as Error);
     } finally {
       setIsExporting(false);
     }
@@ -60,9 +65,12 @@ export function useKardex() {
     const filters = lastFiltersRef.current;
     if (!filters || !report) return;
     setIsExporting(true);
+    setExportError(null);
     try {
       const blob = await downloadKardexPdf(filters);
       triggerDownload(blob, `kardex-${report.product.code}-${filters.from}_${filters.to}.pdf`);
+    } catch (err) {
+      setExportError(err as Error);
     } finally {
       setIsExporting(false);
     }
@@ -91,6 +99,7 @@ export function useKardex() {
     error,
     fetchReport,
     isExporting,
+    exportError,
     exportXlsx,
     exportPdf,
     isRebuilding,

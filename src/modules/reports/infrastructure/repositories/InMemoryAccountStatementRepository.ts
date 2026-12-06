@@ -9,6 +9,7 @@ import {
   AccountStatementLedgerFilters,
 } from "../../domain/value-objects/AccountStatementFilters";
 import { RawAccountMovement } from "../../domain/value-objects/AccountMovement";
+import { computeOpeningBalance } from "../../domain/services/computeOpeningBalance";
 
 export interface InMemoryStatementCustomer {
   id: string;
@@ -121,7 +122,7 @@ export class InMemoryAccountStatementRepository implements AccountStatementRepos
       const creditBeforeFrom = before
         .filter((m) => m.kind === "payment" && m.status === "completed")
         .reduce((sum, m) => sum + m.amount, 0);
-      openingBalance = initialBalance + debitBeforeFrom - creditBeforeFrom;
+      openingBalance = computeOpeningBalance(initialBalance, debitBeforeFrom, creditBeforeFrom);
     } else {
       openingBalance = initialBalance;
     }

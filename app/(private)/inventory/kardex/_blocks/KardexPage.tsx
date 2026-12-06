@@ -47,7 +47,7 @@ export function KardexPage({ initialProductId, initialBranchId }: KardexPageProp
   const [tab, setTab] = useState<KardexTab>("kardex");
   const [inlineFilter, setInlineFilter] = useState("");
 
-  const { report, isLoading, error, fetchReport, isExporting, exportXlsx, exportPdf, isRebuilding, rebuildError, rebuildResult, rebuild } =
+  const { report, isLoading, error, fetchReport, isExporting, exportError, exportXlsx, exportPdf, isRebuilding, rebuildError, rebuildResult, rebuild } =
     useKardex();
 
   useEffect(() => {
@@ -114,6 +114,12 @@ export function KardexPage({ initialProductId, initialBranchId }: KardexPageProp
 
       {error && (
         <div className="bg-error-container/20 rounded-md px-4 py-3 text-body-sm text-error">{error.message}</div>
+      )}
+
+      {exportError && (
+        <div role="alert" className="bg-error-container/20 rounded-md px-4 py-3 text-body-sm text-error">
+          {exportError.message}
+        </div>
       )}
 
       {isLoading ? (
