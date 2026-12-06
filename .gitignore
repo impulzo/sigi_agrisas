@@ -107,3 +107,6 @@ TECH_DEBT_CHECKLIST.md
 # local MCP server config (may reference production project refs / credentials)
 .mcp.json
 .env*
+
+# Informes de trabajo: se conservan en local, no en el repo
+docs/INFORME_*.md

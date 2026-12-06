@@ -20,7 +20,7 @@ El resto son deudas detectadas en la misma revisión: redondeo duplicado en clie
 - POS, Compras y Devoluciones usan `roundHalfToEven` de `src/shared/domain/services/` (historia 2).
 - `xlsx` pasa de `devDependencies` a `dependencies` (historia 3).
 - Mocks desactualizados de `tests/` corregidos (historia 4).
-- `docs/INFORME_CPU.md` registra la línea base de producción.
+- La línea base de producción queda en un informe local, fuera del repo.
 
 ## Capabilities
 
