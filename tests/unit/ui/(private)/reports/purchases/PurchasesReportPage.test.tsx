@@ -31,6 +31,7 @@ function baseHookResult(overrides: Record<string, unknown> = {}) {
     isExportingPdf: false,
     isExportingXlsx: false,
     exportPdf: jest.fn(),
+    exportError: null,
     exportXlsx: jest.fn(),
     ...overrides,
   };
@@ -45,6 +46,18 @@ beforeEach(() => {
 });
 
 describe("PurchasesReportPage", () => {
+  it("muestra el mensaje cuando falla la exportación", () => {
+    mockUseCurrentUser.mockReturnValue({
+      userId: "u1", email: "admin@test.com", roles: ["admin"], branchId: null,
+      isLoading: false, can: () => true, refresh: jest.fn(),
+    });
+    mockUsePurchasesReport.mockReturnValue(baseHookResult({ exportError: new Error("Supera el límite") }));
+
+    render(<PurchasesReportPage />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Supera el límite");
+  });
+
   it("sin permiso muestra estado 'Sin acceso'", () => {
     mockUseCurrentUser.mockReturnValue({
       userId: "u1", email: "admin@test.com", roles: ["viewer"], branchId: null,

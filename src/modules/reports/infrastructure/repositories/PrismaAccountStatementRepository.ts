@@ -10,6 +10,7 @@ import {
   AccountStatementLedgerFilters,
 } from "../../domain/value-objects/AccountStatementFilters";
 import { RawAccountMovement } from "../../domain/value-objects/AccountMovement";
+import { computeOpeningBalance } from "../../domain/services/computeOpeningBalance";
 
 function endOfDay(date: Date): Date {
   const d = new Date(date);
@@ -148,11 +149,13 @@ export class PrismaAccountStatementRepository implements AccountStatementReposit
               _sum: { amount: true },
               where: { ...beforeWhere, status: "completed" },
             }),
-          ]).then(([debitResult, creditResult]) => {
-            const debitBeforeFrom = Number(debitResult._sum.total ?? 0);
-            const creditBeforeFrom = Number(creditResult._sum.amount ?? 0);
-            return Number(customer.initialBalance) + debitBeforeFrom - creditBeforeFrom;
-          });
+          ]).then(([debitResult, creditResult]) =>
+            computeOpeningBalance(
+              customer.initialBalance,
+              debitResult._sum.total ?? 0,
+              creditResult._sum.amount ?? 0
+            )
+          );
         })()
       : Promise.resolve(Number(customer.initialBalance));
 

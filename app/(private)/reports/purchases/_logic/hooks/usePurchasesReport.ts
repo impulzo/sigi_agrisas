@@ -11,6 +11,7 @@ interface Result {
   error: Error | null;
   isExportingPdf: boolean;
   isExportingXlsx: boolean;
+  exportError: Error | null;
   exportPdf: () => Promise<void>;
   exportXlsx: () => Promise<void>;
 }
@@ -32,6 +33,7 @@ export function usePurchasesReport(filters: PurchasesReportFilters, enabled: boo
   const [error, setError] = useState<Error | null>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [isExportingXlsx, setIsExportingXlsx] = useState(false);
+  const [exportError, setExportError] = useState<Error | null>(null);
 
   const { branchId, providerId, status, from, to, page, pageSize } = filters;
 
@@ -59,9 +61,12 @@ export function usePurchasesReport(filters: PurchasesReportFilters, enabled: boo
 
   const exportPdf = useCallback(async () => {
     setIsExportingPdf(true);
+    setExportError(null);
     try {
       const blob = await downloadPurchasesPdf({ branchId, providerId, status, from, to, page, pageSize });
       triggerDownload(blob, `purchases-${new Date().toISOString().split("T")[0]}.pdf`);
+    } catch (err) {
+      setExportError(err as Error);
     } finally {
       setIsExportingPdf(false);
     }
@@ -69,13 +74,16 @@ export function usePurchasesReport(filters: PurchasesReportFilters, enabled: boo
 
   const exportXlsx = useCallback(async () => {
     setIsExportingXlsx(true);
+    setExportError(null);
     try {
       const blob = await downloadPurchasesXlsx({ branchId, providerId, status, from, to, page, pageSize });
       triggerDownload(blob, `purchases-${new Date().toISOString().split("T")[0]}.xlsx`);
+    } catch (err) {
+      setExportError(err as Error);
     } finally {
       setIsExportingXlsx(false);
     }
   }, [branchId, providerId, status, from, to, page, pageSize]);
 
-  return { report, isLoading, error, isExportingPdf, isExportingXlsx, exportPdf, exportXlsx };
+  return { report, isLoading, error, isExportingPdf, isExportingXlsx, exportError, exportPdf, exportXlsx };
 }

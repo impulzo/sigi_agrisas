@@ -39,3 +39,8 @@ Ninguna.
 - Código: `src/modules/products/`, `app/api/v1/admin/branches/[id]/`, `app/_lib/offline/catalogCache.ts`, `computeTotalsClient.ts`, `computePurchaseTotalsClient.ts`, `computeReturnTotalsClient.ts`, `package.json`, `tests/`.
 - Sin migraciones ni cambios de datos.
 - Entrega: PR contra `develop`, sin merge.
+
+## Ampliación (aprobada tras la revisión de la rama)
+
+- El saldo inicial del estado de cuenta vuelve a calcularse con aritmética decimal (podía salir `-0.0000`).
+- Compras, pagos a proveedores y Kardex muestran el error de exportación; con el tope PDF en 2 000 filas fallaban sin aviso.

@@ -112,6 +112,12 @@ export function PurchasesReportPage() {
           <div className="bg-error-container/20 rounded px-4 py-3 text-body-sm text-error">{active.error.message}</div>
         )}
 
+        {active.exportError && (
+          <div role="alert" className="bg-error-container/20 rounded px-4 py-3 text-body-sm text-error">
+            {active.exportError.message}
+          </div>
+        )}
+
         {active.isLoading ? (
           <div className="flex h-40 items-center justify-center">
             <Spinner size="lg" />
