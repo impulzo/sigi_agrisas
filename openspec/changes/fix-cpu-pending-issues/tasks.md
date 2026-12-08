@@ -27,4 +27,5 @@
 - [x] 5.4 `opsx:verify`
 - [x] 5.5 Correcciones de `opsx:verify`: test del 403 en la ruta, reemplazo completo de dosificaciones en caché, filtro de inactivas en `getProductDosifications`, endpoint documentado en `CLAUDE.md`. Playwright (dev/test): dosificación real igual en ambos endpoints, visible offline y oculta tras darla de baja
 - [x] 5.6 Regresiones de la revisión: `openingBalance` con decimal.js; errores de exportación visibles en compras, pagos a proveedores y Kardex (tests primero)
-- [ ] 5.7 Push y `gh pr create --base develop` (sin merge)
+- [x] 5.7 Push y `gh pr create --base develop` (sin merge)
+- [x] 5.8 PDF en Vercel: `outputFileTracingIncludes` para `public/logo.png`, test y comprobación del trazado en el build
