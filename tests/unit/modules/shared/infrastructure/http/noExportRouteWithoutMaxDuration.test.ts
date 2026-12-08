@@ -9,9 +9,12 @@ const ROOT = path.resolve(__dirname, "../../../../../..");
 // una constante importada), por eso el valor se repite en cada route.ts y se valida aquí.
 const EXPORT_MAX_DURATION_SECONDS = 60;
 const MIN_EXPORT_ROUTES = 17;
+const BY_DEPARTMENT_ROUTE = "app/api/v1/admin/reports/inventory/by-department/route.ts";
 
 // Rutas de export exentas del guard. Cada entrada exige un motivo no vacío.
-const EXEMPT: ReadonlyArray<{ route: string; reason: string }> = [];
+const EXEMPT: ReadonlyArray<{ route: string; reason: string }> = [
+  { route: BY_DEPARTMENT_ROUTE, reason: "su PDF no termina en 60 s; declara 300" },
+];
 
 const EXPORT_MARKERS = /renderToBuffer|Workbook/;
 
@@ -139,6 +142,10 @@ describe("rutas de export declaran maxDuration", () => {
   it.each(cases)("%s (%s) declara maxDuration = 60", (route, method) => {
     const msg = validateMaxDuration(path.join(ROOT, route), route, method);
     if (msg !== null) throw new Error(msg);
+  });
+
+  it("inventario por departamento declara maxDuration = 300", () => {
+    expect(readMaxDuration(path.join(ROOT, BY_DEPARTMENT_ROUTE))).toEqual({ value: 300 });
   });
 });
 

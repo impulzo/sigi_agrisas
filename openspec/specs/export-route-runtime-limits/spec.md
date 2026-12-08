@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Techo de ejecución (`maxDuration`) obligatorio y homogéneo en las rutas que sirven exports PDF/XLSX, y guardas de regresión que lo hacen cumplir y que prohíben imports estáticos de `@react-pdf/renderer` y `xlsx` en los entry points de export.
+Techo de ejecución (`maxDuration`) obligatorio en las rutas que sirven exports PDF/XLSX, homogéneo salvo exenciones declaradas con motivo, y guardas de regresión que lo hacen cumplir y que prohíben imports estáticos de `@react-pdf/renderer` y `xlsx` en los entry points de export.
 
 ---
 ## Requirements

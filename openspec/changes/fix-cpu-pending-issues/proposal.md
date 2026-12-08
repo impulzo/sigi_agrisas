@@ -33,6 +33,10 @@ Ninguna.
 - `offline-sync`: el prefetch de precios y dosificaciones deja de ser por producto.
 - `products-api`: nuevo endpoint de pricing por sucursal.
 - `pos-ui`, `purchases-ui`, `returns-ui`: el redondeo del cliente es el mismo del servidor.
+- `pdf-design-system`, `quotes-api`: el logo por defecto de los PDF es una copia ligera.
+- `export-route-runtime-limits`: el reporte de inventario por departamento tiene un techo de 300 s.
+- `account-statements-api`: saldo inicial del rango con aritmética decimal.
+- `reports-purchases-api`, `inventory-kardex-ui`: el error de exportación es visible.
 
 ## Impact
 
@@ -45,3 +49,5 @@ Ninguna.
 - El saldo inicial del estado de cuenta vuelve a calcularse con aritmética decimal (podía salir `-0.0000`).
 - Compras, pagos a proveedores y Kardex muestran el error de exportación; con el tope PDF en 2 000 filas fallaban sin aviso.
 - Los PDF respondían 500 en Vercel (`ENOENT public/logo.png`): `next.config.mjs` incluye el logo en el bundle de las rutas `/api/v1/`.
+- Medición en test-dev: cada página de un PDF incrusta otra copia del logo (~1 MB; existencias pesaba 31 MB). Los PDF pasan a usar `public/logo-pdf.png` (320 px); `public/logo.png` no cambia.
+- El PDF de inventario por departamento respondía 504 a los 60 s: esa ruta pasa a `maxDuration = 300`. La causa de la lentitud no está aislada; si sigue sin terminar, su maquetación va en un cambio aparte.
