@@ -54,7 +54,7 @@ A user with the `branches:access_all` permission SHALL NOT be able to enter offl
 - **THEN** `meta.ownerBranchId` is set to that branch, and from that point the user's offline experience is identical to a regular cashier scoped to that branch
 
 ### Requirement: Catalog and inventory read-only offline cache
-The system SHALL cache active products, prices, dosifications, payment methods, POS-scope folios, active customers, and per-product branch stock (`branchInventory`) for the current `ownerBranchId`, refreshed periodically while online, and SHALL expose no write path to this cache while offline. Refresh SHALL fetch per-product data (prices, dosifications) with a bounded concurrency limit — never issuing an unbounded fan-out of one HTTP request per catalog product simultaneously. An **automatic** refresh trigger (initial mount, the periodic interval, or the tab regaining visibility) SHALL be skipped when the cache is already fresher than a configured minimum interval; an explicit **manual** refresh action (user-triggered "sync now") SHALL NOT be subject to this gate and SHALL always run.
+The system SHALL cache active products, prices, dosifications, payment methods, POS-scope folios, active customers, and per-product branch stock (`branchInventory`) for the current `ownerBranchId`, refreshed periodically while online, and SHALL expose no write path to this cache while offline. Refresh SHALL obtain prices and dosifications through a single branch-level request and SHALL NOT issue one request per catalog product. Concurrent refresh triggers within the same tab SHALL share one in-flight refresh. An **automatic** refresh trigger (initial mount, the periodic interval, or the tab regaining visibility) SHALL be skipped when the cache is already fresher than a configured minimum interval; an explicit **manual** refresh action (user-triggered "sync now") SHALL NOT be subject to this gate and SHALL always run.
 
 #### Scenario: Catalog and stock browsable while offline
 - **WHEN** a user searches products or views stock levels in POS, Quotes, or Inventory while offline
@@ -72,9 +72,29 @@ The system SHALL cache active products, prices, dosifications, payment methods, 
 - **WHEN** a user goes offline before the catalog cache has ever been successfully populated for their `ownerBranchId`
 - **THEN** the UI shows an explicit "sin datos cacheados, conéctate primero" state rather than an empty or broken screen
 
-#### Scenario: Per-product prefetch respects a concurrency cap
+#### Scenario: Pricing is fetched with a single request
 - **WHEN** a catalog refresh runs for a branch with hundreds of products
-- **THEN** the number of in-flight `prices`/`dosifications` requests for that batch never exceeds the configured concurrency limit, regardless of how many products are being synced
+- **THEN** exactly one request to `/api/v1/admin/branches/{ownerBranchId}/catalog-pricing` is issued and no per-product `prices` or `dosifications` request is issued
+
+#### Scenario: Rows of products outside the cached catalog are discarded
+- **WHEN** the pricing response contains prices or dosifications of a product that is not in the pulled active catalog
+- **THEN** those rows are not written to the cache
+
+#### Scenario: Each refresh replaces cached prices and dosifications
+- **WHEN** a refresh succeeds and a previously cached price or dosification is no longer returned
+- **THEN** that row is removed from the cache
+
+#### Scenario: Inactive dosifications are never offered
+- **WHEN** the POS lists a product's dosifications, online or from the cache
+- **THEN** only dosifications with `isActive: true` are offered
+
+#### Scenario: Simultaneous triggers share one refresh
+- **WHEN** a second refresh is triggered while one is still running
+- **THEN** no additional requests are issued and both callers receive the same result
+
+#### Scenario: Failed pricing request keeps the previous cache
+- **WHEN** the pricing request fails
+- **THEN** the cached stores and `catalogSyncedAt` remain unchanged
 
 #### Scenario: Automatic refresh skips when the cache is already fresh
 - **WHEN** the periodic refresh interval fires, or the tab regains visibility, or the provider mounts, and the cache was successfully refreshed less than the configured minimum interval ago

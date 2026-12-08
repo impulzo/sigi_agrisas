@@ -109,7 +109,7 @@ The detail SHALL include `isExpired: boolean` (true if `status='authorized' AND 
 
 The endpoint SHALL accept an optional query parameter `format` with allowed values `json` (default) and `pdf`. Any other value SHALL return HTTP 400. When `format=json` (or omitted), the response behaves exactly as described above (`QuoteDetailDto` as JSON). When `format=pdf`:
 - The system SHALL render a PDF document (`QuotePdf`, via `@react-pdf/renderer`) built from the same `QuoteDetailDto` that `format=json` would return, plus issuer data (`businessName`, `businessRfc`, `businessAddress`, `businessPhone`, `logoUrl`) resolved server-side from `TicketSettings` (`GetTicketSettingsUseCase` → `toPdfIssuer`) — never from client input.
-- The PDF header SHALL render the business logo: the tenant's uploaded logo (`TicketSettings.logoUrl`) when set, falling back to the bundled default logo (`public/logo.png`) when not set, resolved via the shared `resolvePdfLogoSource`/`PdfLogo` infrastructure (never a browser-relative path).
+- The PDF header SHALL render the business logo: the tenant's uploaded logo (`TicketSettings.logoUrl`) when set, falling back to the bundled default logo (`public/logo-pdf.png`) when not set, resolved via the shared `resolvePdfLogoSource`/`PdfLogo` infrastructure (never a browser-relative path).
 - The PDF's colors (table headers, alternating rows, totals band, borders, muted text) SHALL come from the shared brand palette (`pdfTheme`) instead of module-specific arbitrary hex values.
 - The response SHALL have `Content-Type: application/pdf` and `Content-Disposition: attachment; filename="cotizacion-<folioCode>-<folioNumber>.pdf"`.
 - All existing checks (UUID validation, `quotes:read`, branch scoping, 404 on not found) SHALL apply identically before the `format` branch, so `format=pdf` cannot be used to bypass authorization or existence checks.
@@ -161,7 +161,7 @@ The endpoint SHALL accept an optional query parameter `format` with allowed valu
 
 #### Scenario: PDF falls back to default logo when tenant has none configured
 - **WHEN** `format=pdf` is requested and the resolved `TicketSettings.logoUrl` is `null`
-- **THEN** the generated PDF header renders the bundled default logo (`public/logo.png`) instead of leaving the logo area blank or failing to render
+- **THEN** the generated PDF header renders the bundled default logo (`public/logo-pdf.png`) instead of leaving the logo area blank or failing to render
 
 #### Scenario: PDF uses brand color palette
 - **WHEN** `format=pdf` is requested

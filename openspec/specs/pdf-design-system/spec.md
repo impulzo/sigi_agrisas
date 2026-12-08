@@ -26,7 +26,7 @@ El sistema SHALL exponer `src/shared/infrastructure/pdf/pdfBaseStyles.ts` como u
 - **THEN** las claves de `pdfBaseStyles` (ej. `tableHeader`, `tableRowAlt`) están disponibles con los valores de `pdfTheme` sin que el módulo redeclare su propio hex para esas claves
 
 ### Requirement: Resolución de logo para documentos PDF
-El sistema SHALL exponer `resolvePdfLogoSource(logoUrl: string | null | undefined)` en `src/shared/infrastructure/pdf/`, que retorna la URL remota sin modificar cuando `logoUrl` es una URL `https://` válida, y retorna una referencia local (ruta absoluta de sistema de archivos o `Buffer`) al archivo `public/logo.png` cuando `logoUrl` es `null`, vacío o no es una URL `https://` válida. El sistema SHALL exponer también un componente `<PdfLogo>` reutilizable que consume el resultado de `resolvePdfLogoSource`.
+El sistema SHALL exponer `resolvePdfLogoSource(logoUrl: string | null | undefined)` en `src/shared/infrastructure/pdf/`, que retorna la URL remota sin modificar cuando `logoUrl` es una URL `https://` válida, y retorna una referencia local (ruta absoluta de sistema de archivos o `Buffer`) al archivo `public/logo-pdf.png` cuando `logoUrl` es `null`, vacío o no es una URL `https://` válida. Ese archivo SHALL medir como máximo 320 px de ancho, porque se incrusta una vez por página. El sistema SHALL exponer también un componente `<PdfLogo>` reutilizable que consume el resultado de `resolvePdfLogoSource`.
 
 #### Scenario: Logo remoto del tenant se usa cuando existe
 - **WHEN** `logoUrl` es `"https://storage.supabase.co/.../logo-tenant.png"`
@@ -34,7 +34,7 @@ El sistema SHALL exponer `resolvePdfLogoSource(logoUrl: string | null | undefine
 
 #### Scenario: Fallback al logo por defecto cuando no hay logo configurado
 - **WHEN** `logoUrl` es `null`
-- **THEN** `resolvePdfLogoSource` retorna una referencia a `public/logo.png` resuelta como ruta absoluta o `Buffer`, nunca como la cadena relativa `/logo.png`
+- **THEN** `resolvePdfLogoSource` retorna una referencia a `public/logo-pdf.png` resuelta como ruta absoluta o `Buffer`, nunca como una cadena relativa
 
 ### Requirement: Tipo e issuer compartido para PDFs
 El sistema SHALL exponer en `src/shared/infrastructure/pdf/pdfIssuer.ts` un tipo `PdfIssuer` con los campos `businessName`, `businessRfc`, `businessAddress`, `businessPhone` (todos `string | null`) y `logoUrl: string | null`, junto con una función pura `toPdfIssuer(settings: TicketSettings): PdfIssuer` que mapea la entidad `TicketSettings` a este tipo sin lógica adicional ni acceso a infraestructura de persistencia.
@@ -60,4 +60,11 @@ El sistema SHALL exponer una función pura `rowStyle(index: number, base: Style,
 #### Scenario: Índice impar retorna el estilo alterno
 - **WHEN** se invoca `rowStyle(1, base, alt)`
 - **THEN** el resultado es `alt`
+
+### Requirement: Logo local incluido en el bundle de las funciones
+El build SHALL incluir `public/logo-pdf.png` entre los archivos trazados de las rutas bajo `/api/v1/`, porque `resolvePdfLogoSource` lo lee del sistema de archivos en el servidor y `public/` no se copia al bundle de las funciones serverless.
+
+#### Scenario: PDF sin logo configurado en un despliegue serverless
+- **WHEN** se pide un PDF a una ruta `/api/v1/` desplegada y el emisor no tiene `logoUrl` https
+- **THEN** la respuesta es 200 con el PDF y no hay error `ENOENT`
 
