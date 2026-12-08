@@ -16,12 +16,14 @@
 4. **Sin paginación:** 1 220 filas son cientos de KB, lejos del límite de 4.5 MB de Vercel.
 5. **Dedupe** con una promesa en vuelo por `ownerBranchId` dentro del módulo.
 6. **Redondeo:** el cliente importa la función pura de `src/shared/domain` (sin Prisma ni Next).
+7. **Logo de los PDF:** `resolvePdfLogoSource` lee `public/logo.png` del disco y el trazado de Next no lo detecta. Se declara en `experimental.outputFileTracingIncludes` para `/api/v1/**/*`. Descartado: listar sólo las rutas PDF (lista a mantener a mano) y reducir el logo (cambio aparte).
 
 ## Risks / Trade-offs
 
 - [Pestañas con el JS anterior siguen llamando por producto] → los endpoints por producto se conservan; desaparece al recargar.
 - [El cambio de redondeo altera algún total mostrado] → test comparativo antes de tocar; si cambia un total esperado, detenerse y consultar.
 - [El catálogo crece] → ~300 B por precio; margen de más de 10×.
+- [El logo (~1 MB) se agrega al bundle de rutas que no generan PDF] → aceptado; lejos del límite de tamaño de función.
 
 ## Migration Plan
 

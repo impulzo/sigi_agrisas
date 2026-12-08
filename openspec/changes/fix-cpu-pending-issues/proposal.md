@@ -44,3 +44,4 @@ Ninguna.
 
 - El saldo inicial del estado de cuenta vuelve a calcularse con aritmética decimal (podía salir `-0.0000`).
 - Compras, pagos a proveedores y Kardex muestran el error de exportación; con el tope PDF en 2 000 filas fallaban sin aviso.
+- Los PDF respondían 500 en Vercel (`ENOENT public/logo.png`): `next.config.mjs` incluye el logo en el bundle de las rutas `/api/v1/`.
