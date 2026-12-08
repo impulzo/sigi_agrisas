@@ -29,3 +29,11 @@
 - [x] 5.6 Regresiones de la revisión: `openingBalance` con decimal.js; errores de exportación visibles en compras, pagos a proveedores y Kardex (tests primero)
 - [x] 5.7 Push y `gh pr create --base develop` (sin merge)
 - [x] 5.8 PDF en Vercel: `outputFileTracingIncludes` para `public/logo.png`, test y comprobación del trazado en el build
+
+## 6. PDF pesados y timeout
+
+- [x] 6.1 Tests primero: trazado y `resolvePdfLogoSource` con `logo-pdf.png`; guard de `maxDuration` con la exención en 300
+- [x] 6.2 `public/logo-pdf.png` (320 px), `resolvePdfLogoSource` y `next.config.mjs`
+- [x] 6.3 `maxDuration = 300` en `reports/inventory/by-department`
+- [x] 6.4 Node 24: `npm test`, `tsc`, `lint`, `build` (comprobar trazado) y peso de un PDF multipágina en local (Matriz dev/test: existencias 1.47 MB / 28 páginas / 4.9 s; por departamento 2.51 MB / 48 páginas / 8.5 s)
+- [ ] 6.5 Medir en test-dev (requiere push autorizado)

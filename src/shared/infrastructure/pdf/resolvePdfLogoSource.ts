@@ -1,7 +1,7 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 
-const DEFAULT_LOGO_PATH = join(process.cwd(), "public", "logo.png");
+const DEFAULT_LOGO_PATH = join(process.cwd(), "public", "logo-pdf.png");
 
 /** Resuelve la fuente de logo para <Image> de @react-pdf/renderer.
  * Una ruta relativa tipo browser (ej. "/logo.png") no resuelve del lado servidor —

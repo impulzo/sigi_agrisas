@@ -4,7 +4,7 @@ const nextConfig = {
   experimental: {
     // Los PDF leen el logo del disco en el servidor y `public/` no viaja en el bundle.
     outputFileTracingIncludes: {
-      "/api/v1/**/*": ["./public/logo.png"],
+      "/api/v1/**/*": ["./public/logo-pdf.png"],
     },
   },
 };
