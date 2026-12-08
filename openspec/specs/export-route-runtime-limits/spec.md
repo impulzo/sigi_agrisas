@@ -6,17 +6,16 @@ Techo de ejecución (`maxDuration`) obligatorio en las rutas que sirven exports 
 
 ---
 ## Requirements
-
 ### Requirement: Techo de ejecución maxDuration en rutas de export
-Todo archivo `route.ts` bajo `app/api/v1/` cuyo handler invoque un método de controller que renderice PDF o XLSX SHALL declarar `export const maxDuration = 60;` con un literal numérico (Next.js exige que sea estáticamente analizable; no se admite una constante importada ni una expresión). El valor SHALL ser el mismo en todas las rutas de export. La declaración MUST NOT alterar URLs, parámetros de query, cuerpos de respuesta, permisos, branch scoping ni el orden de los guards (`requirePermission` → validación → branch scoping → tope de filas → render). El techo SHALL NOT poder modificarse mediante query string, body ni headers de la request. Un export que exceda el techo SHALL terminar con el error estándar de la plataforma, sin cuerpo de aplicación que incluya filas, trazas o rutas internas.
+Todo archivo `route.ts` bajo `app/api/v1/` cuyo handler invoque un método de controller que renderice PDF o XLSX SHALL declarar `export const maxDuration = 60;` con un literal numérico (Next.js exige que sea estáticamente analizable; no se admite una constante importada ni una expresión). El valor SHALL ser `60` en todas las rutas de export salvo `reports/inventory/by-department`, que SHALL declarar `300` porque su PDF no termina en 60 segundos. La declaración MUST NOT alterar URLs, parámetros de query, cuerpos de respuesta, permisos, branch scoping ni el orden de los guards (`requirePermission` → validación → branch scoping → tope de filas → render). El techo SHALL NOT poder modificarse mediante query string, body ni headers de la request. Un export que exceda el techo SHALL terminar con el error estándar de la plataforma, sin cuerpo de aplicación que incluya filas, trazas o rutas internas.
 
 #### Scenario: Las 17 rutas de export declaran el techo
 - **WHEN** se inspeccionan las rutas `expenses/report`, `payments/history`, `inventory/kardex`, `quotes/[id]`, `invoices/preview/pdf` y las 12 rutas de `reports/*` que sirven export
-- **THEN** cada archivo `route.ts` contiene `export const maxDuration = 60;` como literal numérico
+- **THEN** cada archivo `route.ts` contiene `export const maxDuration = 60;` como literal numérico, salvo `reports/inventory/by-department`, que contiene `export const maxDuration = 300;`
 
 #### Scenario: Export dentro del tope termina antes del techo
 - **WHEN** se solicita un PDF con un dataset de hasta `PDF_ROW_LIMIT` filas, o un XLSX de hasta `XLSX_ROW_LIMIT` filas, en dev/test
-- **THEN** responde `200` en menos de 60 segundos
+- **THEN** responde `200` antes del techo declarado en su ruta
 
 #### Scenario: El formato json no cambia en rutas compartidas
 - **WHEN** se consulta `format=json` (o sin `format`) en una ruta compartida como `/quotes/[id]` o `/inventory/kardex`
@@ -54,7 +53,7 @@ Ningún controller, gateway ni container DI de los módulos de export SHALL impo
 - **THEN** el resultado es una falla con la cadena esperada, lo que demuestra que el guard no pasa en vacío
 
 ### Requirement: Test guardián de maxDuration en rutas de export
-Un test guardián SHALL descubrir las rutas de export recorriendo los controllers (`src/modules/*/infrastructure/http/*Controller.ts`) para identificar los métodos que renderizan PDF o XLSX, y las rutas (`app/api/v1/**/route.ts`) que los invocan, y SHALL fallar si alguna de ellas no declara `export const maxDuration` como literal numérico igual al valor definido por este requirement (`60`). El mensaje de falla SHALL incluir el archivo de la ruta y el método invocado. Las exenciones SHALL declararse en una lista explícita con ruta y motivo obligatorio, inicialmente vacía. El test SHALL incluir una aserción de cardinalidad mínima para que un descubrimiento vacío no pase en verde, y SHALL ser de sólo lectura (sin red ni escritura).
+Un test guardián SHALL descubrir las rutas de export recorriendo los controllers (`src/modules/*/infrastructure/http/*Controller.ts`) para identificar los métodos que renderizan PDF o XLSX, y las rutas (`app/api/v1/**/route.ts`) que los invocan, y SHALL fallar si alguna de ellas no declara `export const maxDuration` como literal numérico igual al valor definido por este requirement (`60`). El mensaje de falla SHALL incluir el archivo de la ruta y el método invocado. Las exenciones SHALL declararse en una lista explícita con ruta y motivo obligatorio, con la única entrada `reports/inventory/by-department`, cuyo valor `300` el test SHALL verificar. El test SHALL incluir una aserción de cardinalidad mínima para que un descubrimiento vacío no pase en verde, y SHALL ser de sólo lectura (sin red ni escritura).
 
 #### Scenario: El repo actual cumple el guard
 - **WHEN** corre el test guardián sobre el repo con las 17 rutas ya actualizadas
@@ -71,3 +70,4 @@ Un test guardián SHALL descubrir las rutas de export recorriendo los controller
 #### Scenario: Exención explícita
 - **WHEN** una ruta figura en la lista de exenciones con su motivo
 - **THEN** el test no exige `maxDuration` para esa ruta, y una exención sin motivo hace fallar el test
+

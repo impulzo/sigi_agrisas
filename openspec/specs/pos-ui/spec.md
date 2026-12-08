@@ -222,3 +222,10 @@ The POS sale submission flow (`useSaleSubmission`) SHALL, when `authFetch` throw
 - **WHEN** a cashier searches for a product offline that was never cached (e.g. added to the catalog after the last sync)
 - **THEN** the UI shows an explicit "no encontrado en catálogo offline" state, not a generic network-error message
 
+### Requirement: Redondeo de totales en cliente igual al del servidor (POS)
+El cálculo de totales en cliente de POS SHALL redondear con la misma función pura `roundHalfToEven` (`src/shared/domain/services/roundHalfToEven.ts`) que usa el servidor, sin copias locales.
+
+#### Scenario: Caso de medio exacto o casi exacto
+- **WHEN** un importe cae en `.5` exacto, o a una distancia de `.5` menor que la tolerancia, en el quinto decimal
+- **THEN** el valor mostrado en cliente es el mismo que calcula el servidor
+

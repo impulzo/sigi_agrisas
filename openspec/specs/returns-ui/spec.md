@@ -5,9 +5,7 @@
 Define la interfaz de usuario del módulo de Devoluciones del panel de Agrisas: listado paginado con filtros, detalle con acción de cancelación, formulario de creación de devolución contra un ticket de venta, integración de la sección de devoluciones en el detalle de venta, extensión del componente `SaleItemsTable`, servicios tipados y hooks de estado/mutación.
 
 ---
-
 ## Requirements
-
 ### Requirement: `/returns` route (paginated list with filters)
 The system SHALL expose a private route `/returns` that lists returns in a paginated table. The page SHALL gate behind the `returns:read` permission via `useCurrentUser().can("returns:read")` and SHALL render `null` (or redirect to `/dashboard`) when the permission resolves to `false`. While the permission check is `"loading"`, the page SHALL render its layout optimistically to avoid layout shift.
 
@@ -471,3 +469,11 @@ The system SHALL enforce client-side that the `reason` field in `/sales/[id]/ret
 #### Scenario: Reason of 3 chars passes client validation
 - **WHEN** the user enters exactly 3 chars in `reason`
 - **THEN** no client-side error appears and the form can be submitted
+
+### Requirement: Redondeo de totales en cliente igual al del servidor (Devoluciones)
+El cálculo de totales en cliente de Devoluciones SHALL redondear con la misma función pura `roundHalfToEven` (`src/shared/domain/services/roundHalfToEven.ts`) que usa el servidor, sin copias locales.
+
+#### Scenario: Caso de medio exacto o casi exacto
+- **WHEN** un importe cae en `.5` exacto, o a una distancia de `.5` menor que la tolerancia, en el quinto decimal
+- **THEN** el valor mostrado en cliente es el mismo que calcula el servidor
+

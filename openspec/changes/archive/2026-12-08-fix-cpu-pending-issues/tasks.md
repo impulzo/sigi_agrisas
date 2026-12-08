@@ -36,4 +36,4 @@
 - [x] 6.2 `public/logo-pdf.png` (320 px), `resolvePdfLogoSource` y `next.config.mjs`
 - [x] 6.3 `maxDuration = 300` en `reports/inventory/by-department`
 - [x] 6.4 Node 24: `npm test`, `tsc`, `lint`, `build` (comprobar trazado) y peso de un PDF multipágina en local (Matriz dev/test: existencias 1.47 MB / 28 páginas / 4.9 s; por departamento 2.51 MB / 48 páginas / 8.5 s)
-- [ ] 6.5 Medir en test-dev (requiere push autorizado)
+- [x] 6.5 Medir en test-dev (deploy de `cf88d35c`, Matriz): existencias 200, 1.47 MB, 20 s; por departamento 200, 2.51 MB, 38 s; los demás PDF 200 en menos de 3 s; sin errores en los logs. Sin probar: vista previa de factura
