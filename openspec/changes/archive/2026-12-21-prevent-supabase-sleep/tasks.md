@@ -27,8 +27,8 @@
   - **Corrección incidental**: `npm run lint` fallaba con `Plugin "@next/next" was conflicted...` — causa real: `.eslintrc.json` no tenía `root: true`, así que ESLint subía 3 niveles (este worktree vive bajo `agrisas_panel/.claude/worktrees/...`) y encontraba el `.eslintrc.json` del checkout principal, resolviendo `@next/eslint-plugin-next` desde dos `node_modules` físicamente distintos (misma versión, paths distintos) → conflicto. Se agregó `"root": true` a `.eslintrc.json`. No relacionado al feature, pero bloqueaba la verificación.
 - [x] 5.2 `opsx:verify` corrido — ver resultado más abajo en el reporte de apply.
 
-## 6. Despliegue (manual, fuera de código)
+## 6. Verificación funcional en dev/test
 
-- [ ] 6.1 Tras el primer deploy a Production: confirmar en el dashboard de Vercel (o `vercel schedules list`) que `database-keepalive` quedó activo automáticamente.
-- [ ] 6.2 Tras el primer deploy que toque `develop`: correr `vercel schedules enable database-keepalive --git-branch develop` (sin `--for`, para que no caduque) — paso manual, no versionado, documentarlo en la PR.
-- [ ] 6.3 A las 24-48h: revisar el historial de ejecuciones de ambos ambientes y confirmar que corrieron sin error.
+- [x] 6.1 Ping ejecutado manualmente contra la DB de dev/test (`qzzjpyepggwautckqeex`, `.env.local`) con `ts-node` invocando `prisma.$queryRaw\`SELECT 1\`` fuera de `handleSchedule` — resultado `[ { '?column?': 1 } ]`, sin error.
+
+Seguimiento fuera del change — no bloquea el archivo (PROD no es gate, ver `feedback_prod_not_a_merge_gate`): confirmar en el dashboard de Vercel que el schedule `database-keepalive` quedó activo en Production, habilitarlo también para `develop` (`vercel schedules enable database-keepalive --git-branch develop`), y revisar en 24-48h el historial de ejecuciones de ambos ambientes.
