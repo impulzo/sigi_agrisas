@@ -49,5 +49,5 @@
 
 - [x] 7.1 Suite unitaria en verde (583 suites, 4493 tests; con `nvm use` y variables ficticias). Los tests de `tests/integration` requieren BD real y no se corrieron
 - [x] 7.2 `npm run lint` sin warnings en archivos tocados y `tsc --noEmit` limpio. `npm run build` bloqueado por entorno: `@vercel/schedules` está en package.json pero no instalado en el node_modules del checkout principal (ajeno a este change)
-- [ ] 7.3 Playwright en dev/test (`qzzjpyepggwautckqeex`) con usuario no-bypass: estado de cuenta sólo lista clientes propios; URL de desglose de cliente ajeno ⇒ 404; abono a cliente ajeno rechazado; con admin, picker de timbrado sólo muestra clientes de la sucursal de la venta
+- [x] 7.3 Verificado en dev (`qzzjpyepggwautckqeex`) con usuario no-bypass ZARIOZ: UI (Playwright) estado de cuenta lista 3 de 3 clientes propios y el desglose por URL de cliente ajeno muestra "Cliente no encontrado"; API: ledger ajeno 404, deuda ajena 404, abono ajeno 400 `CustomerNotAvailableInBranch` sin consumir folio RB, timbrado con receptor ajeno 400. Picker de timbrado con admin cubierto sólo por RTL (el rol de prueba no tiene permisos de facturación)
 - [x] 7.4 `openspec validate enforce-customer-branch-visibility --strict` en verde
