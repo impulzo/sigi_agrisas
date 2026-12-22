@@ -22,11 +22,11 @@
 
 ## 4. Facturación de venta (D4, Historia 3 backend)
 
-- [ ] 4.1 Crear `src/modules/billing/domain/errors/CustomerNotAvailableInBranchError.ts`
-- [ ] 4.2 `CustomerForBilling` + `PrismaBillingLookupService.findCustomer`: incluir `branchIds`; actualizar fakes de tests de billing
-- [ ] 4.3 `StampInvoiceUseCase.stampFromSale`: si hay `input.customerId` y no tiene membresía en `sale.branchId` ⇒ lanzar error antes de `validateReceiver`/PAC
-- [ ] 4.4 Controller de billing: mapear a 400 `{"error":"CustomerNotAvailableInBranch"}`
-- [ ] 4.5 Tests: receptor de otra sucursal ⇒ 400 y PAC no invocado, sin factura persistida; sin override ⇒ comportamiento actual
+- [x] 4.1 Agregar `CustomerNotAvailableInBranchError` a `src/modules/billing/domain/errors.ts` (archivo único de errores del módulo)
+- [x] 4.2 `CustomerForBilling` + `PrismaBillingLookupService.findCustomer`: incluir `branchIds`; actualizar fakes de tests de billing
+- [x] 4.3 `StampInvoiceUseCase.stampFromSale`: si hay `input.customerId` y no tiene membresía en `sale.branchId` ⇒ lanzar error antes de `validateReceiver`/PAC
+- [x] 4.4 Controller de billing: mapear a 400 `{"error":"CustomerNotAvailableInBranch"}`
+- [x] 4.5 Tests: receptor de otra sucursal ⇒ 400 y PAC no invocado, sin factura persistida; sin override ⇒ comportamiento actual
 
 ## 5. UI: CustomerPicker con sucursal obligatoria (D5, Historia 3 UI)
 

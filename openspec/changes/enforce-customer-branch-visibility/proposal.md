@@ -46,7 +46,7 @@ _(ninguna)_
 
 ## Impact
 
-- **Nuevos**: `src/shared/infrastructure/customers/customerBranchScope.ts`, `src/modules/billing/domain/errors/CustomerNotAvailableInBranchError.ts`, `src/modules/payments/domain/errors/CustomerNotAvailableInBranchError.ts`, test de arquitectura.
+- **Nuevos**: `src/shared/infrastructure/customers/customerBranchScope.ts`, `src/modules/payments/domain/errors/CustomerNotAvailableInBranchError.ts`, test de arquitectura.
 - **Modificados**: `reports/infrastructure/repositories/PrismaAccountStatementRepository.ts` (+ InMemory si existe), `payments` (controller, use cases de cuenta, repositorio/lookup), `billing` (`StampInvoiceUseCase`, `PrismaBillingLookupService`, controller mapeo 400), `customers/infrastructure/repositories/PrismaCustomerRepository.ts`, `app/(private)/pos/_blocks/CustomerPicker.tsx` + callers (`CartPanel`, `QuoteEmitPanel`, `StampSaleForm`, `PartialInvoiceForm`, `RegisterGlobalPaymentModal`).
 - **Sin** migraciones, cambios de datos, permisos nuevos ni cambios en roles PROD.
 - **APIs**: nuevos 404/400 en endpoints existentes para clientes ajenos; respuestas para clientes propios sin cambio.
