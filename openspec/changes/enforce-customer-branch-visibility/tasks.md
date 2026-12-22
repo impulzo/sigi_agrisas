@@ -1,24 +1,24 @@
 ## 1. Helper compartido (D1, Historia 4)
 
-- [ ] 1.1 Crear `src/shared/infrastructure/customers/customerBranchScope.ts` con `customerInBranchWhere(branchId?)` e `isCustomerInBranch(db, customerId, branchId)`
-- [ ] 1.2 Tests unitarios del helper (where vacío sin branch; where con `branches.some`; `isCustomerInBranch` true/false con Prisma mockeado)
-- [ ] 1.3 `PrismaCustomerRepository.findAll`: reemplazar el filtro inline por `customerInBranchWhere`; tests existentes de customers en verde sin cambios
+- [x] 1.1 Crear `src/shared/infrastructure/customers/customerBranchScope.ts` con `customerInBranchWhere(branchId?)` e `isCustomerInBranch(db, customerId, branchId)`
+- [x] 1.2 Tests unitarios del helper (where vacío sin branch; where con `branches.some`; `isCustomerInBranch` true/false con Prisma mockeado)
+- [x] 1.3 `PrismaCustomerRepository.findAll`: reemplazar el filtro inline por `customerInBranchWhere`; tests existentes de customers en verde sin cambios
 
 ## 2. Estado de cuenta (D2, Historia 1)
 
-- [ ] 2.1 `PrismaAccountStatementRepository.summary`: aplicar `customerInBranchWhere(filters.branchId)` en `count` y `findMany`
-- [ ] 2.2 `ledger` y lookup del recibo de anticipo: buscar cliente con `findFirst({ id, ...customerInBranchWhere(branchId) })` ⇒ `null` ⇒ 404
-- [ ] 2.3 Ajustar repositorio InMemory / fakes de reportes si existen para reflejar membresía
-- [ ] 2.4 Tests de controller/repositorio: no-bypass sólo ve clientes propios (JSON y PDF/XLSX comparten fuente); desglose de cliente ajeno 404; bypass con `?branchId` filtra; bypass sin filtro ve todos; cliente multi-sucursal visible en ambas; `?branchId` ajeno 403
+- [x] 2.1 `PrismaAccountStatementRepository.summary`: aplicar `customerInBranchWhere(filters.branchId)` en `count` y `findMany`
+- [x] 2.2 `ledger` y lookup del recibo de anticipo: buscar cliente con `findFirst({ id, ...customerInBranchWhere(branchId) })` ⇒ `null` ⇒ 404
+- [x] 2.3 Ajustar repositorio InMemory / fakes de reportes si existen para reflejar membresía
+- [x] 2.4 Tests de controller/repositorio: no-bypass sólo ve clientes propios (JSON y PDF/XLSX comparten fuente); desglose de cliente ajeno 404; bypass con `?branchId` filtra; bypass sin filtro ve todos; cliente multi-sucursal visible en ambas; `?branchId` ajeno 403
 
 ## 3. Abono a cuenta (D3, Historia 2)
 
-- [ ] 3.1 Crear `src/modules/payments/domain/errors/CustomerNotAvailableInBranchError.ts`
-- [ ] 3.2 `PaymentRepository`: agregar `isCustomerInBranch(customerId, branchId)`; implementar en `PrismaPaymentRepository` (vía helper) e `InMemoryPaymentRepository`
-- [ ] 3.3 `GetCustomerAccountDebtUseCase`: con `branchId` y sin membresía ⇒ error de no encontrado (404)
-- [ ] 3.4 `RegisterAccountPaymentUseCase`: validar membresía antes de `createAccountCompleted` ⇒ `CustomerNotAvailableInBranchError`
-- [ ] 3.5 `PaymentsController`: mapear `CustomerNotAvailableInBranchError` a 400 `{"error":"CustomerNotAvailableInBranch"}` sin mencionar otras sucursales; orden Zod → scope → use case intacto
-- [ ] 3.6 Tests (InMemory + controller): deuda ajena 404; abono ajeno 400 sin folio ni cambio de saldos; admin con branch del cliente OK; admin con branch distinta 400
+- [x] 3.1 Crear `src/modules/payments/domain/errors/CustomerNotAvailableInBranchError.ts`
+- [x] 3.2 `PaymentRepository`: agregar `isCustomerInBranch(customerId, branchId)`; implementar en `PrismaPaymentRepository` (vía helper) e `InMemoryPaymentRepository`
+- [x] 3.3 `GetCustomerAccountDebtUseCase`: con `branchId` y sin membresía ⇒ error de no encontrado (404)
+- [x] 3.4 `RegisterAccountPaymentUseCase`: validar membresía antes de `createAccountCompleted` ⇒ `CustomerNotAvailableInBranchError`
+- [x] 3.5 `PaymentsController`: mapear `CustomerNotAvailableInBranchError` a 400 `{"error":"CustomerNotAvailableInBranch"}` sin mencionar otras sucursales; orden Zod → scope → use case intacto
+- [x] 3.6 Tests (InMemory + controller): deuda ajena 404; abono ajeno 400 sin folio ni cambio de saldos; admin con branch del cliente OK; admin con branch distinta 400
 
 ## 4. Facturación de venta (D4, Historia 3 backend)
 
