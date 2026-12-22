@@ -30,13 +30,13 @@
 
 ## 5. UI: CustomerPicker con sucursal obligatoria (D5, Historia 3 UI)
 
-- [ ] 5.1 `CustomerPicker.branchId: string | null` obligatorio; pasar `branchId ?? undefined` al hook de búsqueda
-- [ ] 5.2 `CartPanel` y `QuoteEmitPanel`: ajustar al tipo nuevo
-- [ ] 5.3 Billing: `SaleOption` + `searchSales` exponen `branchId`; `useStampSaleForm` guarda `saleBranchId` (también al precargar `initialSaleId`); `StampSaleForm` lo pasa al picker
-- [ ] 5.4 `PartialInvoiceForm`: pasar `effectiveBranchId`
-- [ ] 5.5 `RegisterGlobalPaymentModal`: pasar `form.branchId || null`
-- [ ] 5.6 Tests RTL: picker envía `branchId` en búsqueda de timbrado, factura parcial y abono global; con `null` no envía filtro
-- [ ] 5.7 Mapear `CustomerNotAvailableInBranch` (400) a mensaje legible en servicios de timbrado y abono a cuenta
+- [x] 5.1 `CustomerPicker.branchId: string | null` obligatorio; pasar `branchId ?? undefined` al hook de búsqueda
+- [x] 5.2 `CartPanel` y `QuoteEmitPanel`: ajustar al tipo nuevo
+- [x] 5.3 Billing: `SaleOption` + `searchSales` exponen `branchId`; `useStampSaleForm` guarda `saleBranchId` (también al precargar `initialSaleId`); `StampSaleForm` lo pasa al picker
+- [x] 5.4 `PartialInvoiceForm`: pasar `effectiveBranchId`
+- [x] 5.5 `RegisterGlobalPaymentModal`: pasar `form.branchId || null`
+- [x] 5.6 Tests RTL: picker envía `branchId` en búsqueda de timbrado, factura parcial y abono global; con `null` no envía filtro
+- [x] 5.7 Mapear `CustomerNotAvailableInBranch` (400) a mensaje legible en servicios de timbrado y abono a cuenta
 
 ## 6. Guardarraíl y documentación (D6, D7, Historia 4)
 
